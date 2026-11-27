@@ -80,6 +80,11 @@ install_agent() {
 	sleep 2
 	systemctl is-active --quiet "$NAME" ||
 		fail "o agente não iniciou; veja: journalctl -u $NAME"
+	# Without root, systemctl needs D-Bus, which minimal systems may lack.
+	if command -v runuser >/dev/null 2>&1 &&
+		! runuser -u "$NAME" -- systemctl list-units --type=service --state=failed >/dev/null 2>&1; then
+		say "aviso: o agente não consegue listar os serviços com falha; instale o pacote dbus."
+	fi
 	say "Agente instalado e em execução. O servidor deve aparecer no painel em instantes."
 }
 

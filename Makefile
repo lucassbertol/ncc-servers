@@ -12,7 +12,7 @@ endif
 PKG ?= ./...
 ARGS ?=
 
-.PHONY: test vet build agent panel e2e tidy
+.PHONY: test vet build agent panel e2e test-install tidy
 
 test:
 	$(GO) test $(ARGS) $(PKG)
@@ -34,3 +34,6 @@ build: agent panel
 
 e2e: build
 	$(GO) test -count=1 -tags e2e -v ./test/e2e/
+
+test-install: build
+	./test/systemd/run.sh
