@@ -16,7 +16,7 @@ func TestCheckDataOwner(t *testing.T) {
 		t.Fatal(err)
 	}
 	err := checkDataOwner(dir, os.Getuid()+1)
-	if err == nil || !strings.Contains(err.Error(), "sudo -u ncc-panel ncc-panel set-password") {
+	if err == nil || !strings.Contains(err.Error(), "sudo -u ncc-panel /usr/local/bin/ncc-panel set-password") {
 		t.Fatalf("got %v", err)
 	}
 	if err := checkDataOwner(filepath.Join(dir, "missing"), os.Getuid()); err == nil {

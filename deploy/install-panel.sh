@@ -69,7 +69,7 @@ UNIT_FILE
 	address=$(hostname -I 2>/dev/null | awk '{print $1}')
 	say "Painel em execução: http://${address:-IP-DESTA-MAQUINA}:$port"
 	say "Para definir a senha do administrador:"
-	say "  sudo -u $NAME $NAME set-password"
+	say "  sudo -u $NAME $BIN set-password"
 }
 
 main() {

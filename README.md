@@ -28,7 +28,7 @@ sudo ./deploy/install-panel.sh
 ```
 
 ```bash
-sudo -u ncc-panel ncc-panel set-password
+sudo -u ncc-panel /usr/local/bin/ncc-panel set-password
 ```
 
 Abra `http://IP-DA-MAQUINA:8080`. Para usar outra porta (de 1024 a 65535), instale com `--port 9090`. Se houver firewall, libere a porta para a rede local. Para compilar em uma máquina e instalar em outra, copie as pastas `bin` e `deploy`; as duas precisam ter a mesma arquitetura.
@@ -69,6 +69,8 @@ No painel, atualize o código e rode de novo `make build` e `sudo ./deploy/insta
 ```bash
 curl -fsSL http://IP-DO-PAINEL:8080/install.sh | sudo sh
 ```
+
+Se o endereço do painel mudar, rode esse mesmo comando com o endereço novo em cada servidor: o código é mantido. Use o IP da rede, não `localhost`.
 
 ## Backup
 

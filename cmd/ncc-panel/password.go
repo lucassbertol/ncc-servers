@@ -29,7 +29,11 @@ func checkDataOwner(dir string, uid int) error {
 		return fmt.Errorf("pasta de dados: %w", err)
 	}
 	if st, ok := info.Sys().(*syscall.Stat_t); ok && int(st.Uid) != uid {
-		return fmt.Errorf("execute como o dono de %s:\n  sudo -u ncc-panel ncc-panel set-password", dir)
+		suffix := ""
+		if dir != defaultData {
+			suffix = " --data " + dir
+		}
+		return fmt.Errorf("execute como o dono de %s:\n  sudo -u ncc-panel /usr/local/bin/ncc-panel set-password%s", dir, suffix)
 	}
 	return nil
 }

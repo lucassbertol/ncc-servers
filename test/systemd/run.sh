@@ -91,6 +91,16 @@ inside '/src/deploy/install-panel.sh --port 8080'
 inside "! /src/deploy/install-panel.sh --port 80"
 online
 
+step "running the installer again updates the panel address and keeps the code"
+inside 'grep NCC_TOKEN= /etc/ncc-agent/config > /tmp/token'
+inside "sed -i 's#^NCC_PANEL_URL=.*#NCC_PANEL_URL=http://127.0.0.1:1#' /etc/ncc-agent/config"
+inside "curl -fsSL $PANEL/install.sh | sh"
+inside "grep -qx NCC_PANEL_URL=$PANEL /etc/ncc-agent/config"
+inside 'grep NCC_TOKEN= /etc/ncc-agent/config | cmp - /tmp/token'
+inside '[ "$(stat -c %a:%U:%G /etc/ncc-agent/config)" = 640:root:ncc-agent ]'
+sleep 35 # long enough to be offline had the agent stopped sending
+online
+
 step "uninstall"
 inside "curl -fsSL $PANEL/install.sh > /tmp/install.sh"
 inside 'sh /tmp/install.sh --uninstall && sh /tmp/install.sh --uninstall'

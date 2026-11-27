@@ -12,7 +12,7 @@ export function loginView(done) {
 			element.replaceChildren(
 				h("h1", {}, "Defina a senha do painel"),
 				h("p", {}, "Execute este comando na máquina onde o painel está instalado:"),
-				h("pre", {}, h("code", {}, "sudo -u ncc-panel ncc-panel set-password")),
+				h("pre", {}, h("code", {}, "sudo -u ncc-panel /usr/local/bin/ncc-panel set-password")),
 				h("p", {}, "Esta página continua sozinha depois disso."),
 			);
 			return;

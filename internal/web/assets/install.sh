@@ -69,8 +69,16 @@ install_agent() {
 		mv -f "$TMP" "$CONFIG"
 		TMP=
 	else
-		chown "root:$NAME" "$CONFIG"
-		chmod 0640 "$CONFIG"
+		# Keep the code, but follow the panel to the address used now.
+		TMP=$(mktemp "$CONFIG.XXXXXX")
+		{
+			printf 'NCC_PANEL_URL=%s\n' "$PANEL_URL"
+			grep -v '^NCC_PANEL_URL=' "$CONFIG" || true
+		} > "$TMP"
+		chown "root:$NAME" "$TMP"
+		chmod 0640 "$TMP"
+		mv -f "$TMP" "$CONFIG"
+		TMP=
 	fi
 
 	write_unit
