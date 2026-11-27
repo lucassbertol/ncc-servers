@@ -3,11 +3,14 @@ package store
 
 import (
 	"database/sql"
+	"errors"
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
-	_ "modernc.org/sqlite"
+	"modernc.org/sqlite"
+	sqlite3 "modernc.org/sqlite/lib"
 )
 
 type Store struct{ db *sql.DB }
@@ -39,11 +42,26 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	db.SetMaxOpenConns(1) // one writer; plenty for this load
-	if _, err := db.Exec(strings.Join(schema, "\n")); err != nil {
+	if err := initialize(db); err != nil {
 		db.Close()
 		return nil, err
 	}
 	return &Store{db}, nil
+}
+
+// initialize creates the schema. SQLite does not wait for the busy timeout
+// while a new database switches to the write-ahead log, so when another process
+// is opening it at the same time, this retries.
+func initialize(db *sql.DB) error {
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		_, err := db.Exec(strings.Join(schema, "\n"))
+		var e *sqlite.Error
+		if !errors.As(err, &e) || e.Code()&0xff != sqlite3.SQLITE_BUSY || time.Now().After(deadline) {
+			return err
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
 }
 
 func (s *Store) Close() error { return s.db.Close() }
