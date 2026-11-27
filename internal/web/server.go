@@ -34,6 +34,7 @@ func New(st *store.Store, opts Options) http.Handler {
 	s.mux.HandleFunc("POST /api/v1/metrics", s.ingest)
 	s.authRoutes()
 	s.serverRoutes()
+	s.installRoutes()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'")

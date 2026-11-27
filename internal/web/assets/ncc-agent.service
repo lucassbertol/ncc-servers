@@ -1,0 +1,17 @@
+[Unit]
+Description=Agente do monitor de servidores
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+User=ncc-agent
+EnvironmentFile=/etc/ncc-agent/config
+ExecStart=/usr/local/bin/ncc-agent
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+
+[Install]
+WantedBy=multi-user.target
