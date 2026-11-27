@@ -1,0 +1,71 @@
+package web
+
+import (
+	"bytes"
+	"io/fs"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func TestStaticFiles(t *testing.T) {
+	p := newPanel(t)
+	for path, ctype := range map[string]string{
+		"/":                           "text/html",
+		"/style.css":                  "text/css",
+		"/icon.svg":                   "image/svg+xml",
+		"/app.js":                     "text/javascript",
+		"/api.js":                     "text/javascript",
+		"/dom.js":                     "text/javascript",
+		"/list.js":                    "text/javascript",
+		"/detail.js":                  "text/javascript",
+		"/charts.js":                  "text/javascript",
+		"/login.js":                   "text/javascript",
+		"/format.js":                  "text/javascript",
+		"/vendor/uPlot.iife.min.js":   "text/javascript",
+		"/vendor/uPlot.min.css":       "text/css",
+		"/vendor/LICENSE":             "text/plain",
+	} {
+		w := p.expect(request{method: "GET", path: path}, 200)
+		if got := w.Header().Get("Content-Type"); !strings.HasPrefix(got, ctype) {
+			t.Errorf("%s: %s", path, got)
+		}
+		if w.Header().Get("Cache-Control") != "no-cache" {
+			t.Errorf("%s may be cached across upgrades", path)
+		}
+	}
+	for _, path := range []string{"/vendor/", "/vendor", "/nothing.js", "/api/nothing", "/static/app.js"} {
+		p.expect(request{method: "GET", path: path}, 404)
+	}
+}
+
+// The icon in the page head must be one of the files, as the content security
+// policy blocks data addresses.
+func TestNoDataAddresses(t *testing.T) {
+	page, err := fs.ReadFile(staticFiles, "static/index.html")
+	if err != nil || bytes.Contains(page, []byte(`"data:`)) {
+		t.Fatal("data address in the page", err)
+	}
+}
+
+// The pages work without internet and never build HTML from text.
+func TestStaticRules(t *testing.T) {
+	forbidden := regexp.MustCompile(`innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|https?://`)
+	files := 0
+	err := fs.WalkDir(staticFiles, "static", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || strings.HasPrefix(path, "static/vendor/") {
+			return err
+		}
+		files++
+		data, err := fs.ReadFile(staticFiles, path)
+		// The SVG namespace is a name, not a request.
+		data = bytes.ReplaceAll(data, []byte("http://www.w3.org/2000/svg"), nil)
+		if found := forbidden.Find(data); found != nil {
+			t.Errorf("%s contains %q", path, found)
+		}
+		return err
+	})
+	if err != nil || files == 0 {
+		t.Fatal(files, err)
+	}
+}

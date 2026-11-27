@@ -35,6 +35,7 @@ func New(st *store.Store, opts Options) http.Handler {
 	s.authRoutes()
 	s.serverRoutes()
 	s.installRoutes()
+	s.staticRoutes()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'")

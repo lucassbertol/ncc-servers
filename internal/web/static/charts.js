@@ -1,0 +1,104 @@
+import { h } from "./dom.js";
+
+const MAX_SERIES = 8; // the number of fixed series colors
+const POWERS = Array.from({ length: 50 }, (_, i) => 2 ** i);
+
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+const clock = (ts, long) =>
+	new Date(ts * 1000).toLocaleString("pt-BR", long
+		? { day: "2-digit", month: "2-digit" }
+		: { hour: "2-digit", minute: "2-digit" });
+
+const moment = (ts) =>
+	new Date(ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+
+const latest = (values) => {
+	for (let i = values.length - 1; i >= 0; i--) if (values[i] != null) return i;
+	return null;
+};
+
+// chart is a line chart with its own legend, which shows the values under the
+// pointer or, without a pointer, the newest ones.
+export function chart(title, { format, max }) {
+	const legend = h("ul", { class: "legend" });
+	const when = h("p", { class: "when" });
+	const plot = h("div", { class: "plot" });
+	const empty = h("p", { class: "no-data", hidden: true }, "Sem dados neste período.");
+	const element = h("figure", { class: "panel chart" }, h("figcaption", {}, title), legend, plot, empty, when);
+	let u = null;
+	let data = null;
+	let names = [];
+	let signature = "";
+	let long = false;
+
+	function read(index) {
+		let shown = null;
+		names.forEach((_, i) => {
+			const at = index ?? latest(data[i + 1]);
+			if (at != null) shown = Math.max(shown ?? 0, at);
+			legend.children[i].lastChild.textContent = format(at == null ? null : data[i + 1][at]);
+		});
+		when.textContent = shown == null ? "" : moment(data[0][shown]);
+	}
+
+	function build() {
+		u?.destroy();
+		const axis = { stroke: css("--muted"), grid: { stroke: css("--grid"), width: 1 }, ticks: { show: false }, font: `12px ${css("--font")}` };
+		u = new uPlot({
+			width: Math.max(plot.clientWidth, 200),
+			height: 180,
+			legend: { show: false },
+			cursor: { drag: { x: false, y: false }, y: false },
+			scales: { y: { range: max ? [0, max] : (_, __, high) => [0, Math.max(high || 0, 1024) * 1.1] } },
+			axes: [
+				{ ...axis, values: (_, ticks) => ticks.map((t) => clock(t, long)), space: 70 },
+				// Without a fixed maximum the values are bytes: tick on powers of two.
+				{ ...axis, values: (_, ticks) => ticks.map(format), size: 76, ...(!max && { incrs: POWERS }) },
+			],
+			series: [{}, ...names.map((name, i) => ({ label: name, stroke: css(`--series-${i + 1}`), width: 2, points: { size: 6 } }))],
+			hooks: { setCursor: [(self) => read(self.cursor.idx)] },
+		}, data, plot);
+	}
+
+	const observer = new ResizeObserver(() => {
+		if (u && plot.clientWidth > 0) u.setSize({ width: Math.max(plot.clientWidth, 200), height: 180 });
+	});
+	observer.observe(plot);
+	const theme = matchMedia("(prefers-color-scheme: dark)");
+	const repaint = () => data && names.length && build();
+	theme.addEventListener("change", repaint);
+
+	return {
+		element,
+		// update takes the timestamps and a list of [name, values].
+		update(times, series, longRange) {
+			series = series.slice(0, MAX_SERIES);
+			names = series.map(([name]) => name);
+			data = [times, ...series.map(([, values]) => values)];
+			const has = series.some(([, values]) => latest(values) != null);
+			empty.hidden = has;
+			plot.hidden = legend.hidden = when.hidden = !has;
+			if (!has) return;
+			const next = JSON.stringify([names, longRange]);
+			long = longRange;
+			if (next !== signature || !u) {
+				signature = next;
+				legend.replaceChildren(...names.map((name, i) => {
+					const key = h("i", { "aria-hidden": "true" });
+					key.style.background = `var(--series-${i + 1})`;
+					return h("li", {}, key, h("span", {}, name), h("b"));
+				}));
+				build();
+			} else {
+				u.setData(data);
+			}
+			read(u.cursor.idx);
+		},
+		destroy() {
+			observer.disconnect();
+			theme.removeEventListener("change", repaint);
+			u?.destroy();
+		},
+	};
+}

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Monitor de servidores</title>
+	<link rel="icon" href="icon.svg" type="image/svg+xml">
+	<link rel="stylesheet" href="vendor/uPlot.min.css">
+	<link rel="stylesheet" href="style.css">
+	<script src="vendor/uPlot.iife.min.js" defer></script>
+	<script type="module" src="app.js"></script>
+</head>
+<body>
+	<header class="top">
+		<a class="brand" href="#/">
+			<span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>
+			Monitor de servidores
+		</a>
+		<button id="logout" class="quiet" hidden>Sair</button>
+	</header>
+	<p id="banner" class="banner" role="alert" hidden>Sem contato com o painel. Os dados na tela podem estar desatualizados.</p>
+	<main id="view"></main>
+	<noscript>Esta página precisa de JavaScript.</noscript>
+</body>
+</html>
