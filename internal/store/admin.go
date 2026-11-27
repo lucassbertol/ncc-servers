@@ -1,0 +1,93 @@
+package store
+
+import (
+	"database/sql"
+	"errors"
+	"time"
+
+	"golang.org/x/crypto/bcrypt"
+)
+
+var ErrWeakPassword = errors.New("a senha deve ter de 8 a 72 bytes")
+
+// SessionLifetime is how long a login lasts.
+const SessionLifetime = 7 * 24 * time.Hour
+
+func init() {
+	schema = append(schema, `
+CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS sessions (hash BLOB PRIMARY KEY, expires_at INTEGER NOT NULL);`)
+}
+
+func (s *Store) passwordHash() ([]byte, error) {
+	var hash string
+	err := s.db.QueryRow(`SELECT value FROM settings WHERE key = 'password'`).Scan(&hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	return []byte(hash), err
+}
+
+func (s *Store) HasPassword() (bool, error) {
+	hash, err := s.passwordHash()
+	return hash != nil, err
+}
+
+// SetPassword replaces the administrator password and ends every session.
+func (s *Store) SetPassword(plain string) error {
+	if len(plain) < 8 || len(plain) > 72 {
+		return ErrWeakPassword
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(plain), bcrypt.DefaultCost)
+	if err != nil {
+		return err
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`INSERT INTO settings (key, value) VALUES ('password', ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, string(hash)); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM sessions`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *Store) CheckPassword(plain string) (bool, error) {
+	hash, err := s.passwordHash()
+	if err != nil || hash == nil {
+		return false, err
+	}
+	err = bcrypt.CompareHashAndPassword(hash, []byte(plain))
+	if errors.Is(err, bcrypt.ErrMismatchedHashAndPassword) {
+		return false, nil
+	}
+	return err == nil, err
+}
+
+// CreateSession returns a new session identifier; only its hash is stored.
+func (s *Store) CreateSession(now time.Time) (string, error) {
+	id, err := newSecret()
+	if err != nil {
+		return "", err
+	}
+	_, err = s.db.Exec(`INSERT INTO sessions (hash, expires_at) VALUES (?, ?)`,
+		hashSecret(id), now.Add(SessionLifetime).Unix())
+	return id, err
+}
+
+func (s *Store) ValidSession(id string, now time.Time) (bool, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM sessions WHERE hash = ? AND expires_at > ?`,
+		hashSecret(id), now.Unix()).Scan(&n)
+	return n > 0, err
+}
+
+func (s *Store) DeleteSession(id string) error {
+	_, err := s.db.Exec(`DELETE FROM sessions WHERE hash = ?`, hashSecret(id))
+	return err
+}

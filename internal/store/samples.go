@@ -120,6 +120,7 @@ func (s *Store) Maintain(now time.Time) error {
 		{`DELETE FROM disks_raw WHERE ts < ?`, []any{now.Add(-rawRetention).Unix()}},
 		{`DELETE FROM samples_5m WHERE ts < ?`, []any{now.Add(-summaryRetention).Unix()}},
 		{`DELETE FROM disks_5m WHERE ts < ?`, []any{now.Add(-summaryRetention).Unix()}},
+		{`DELETE FROM sessions WHERE expires_at <= ?`, []any{now.Unix()}},
 	}
 	for _, st := range statements {
 		if _, err := tx.Exec(st.query, st.args...); err != nil {
