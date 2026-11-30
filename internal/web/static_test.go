@@ -70,3 +70,21 @@ func TestStaticRules(t *testing.T) {
 		t.Fatal(files, err)
 	}
 }
+
+// Without contact with the panel, neither the cards nor the totals in the
+// header may look current.
+func TestUnreachableDimsOldNumbers(t *testing.T) {
+	css, err := fs.ReadFile(staticFiles, "static/style.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rule := regexp.MustCompile(`(?m)^([^{}\n]*)\{ opacity: \.45; \}`).FindSubmatch(css)
+	if rule == nil {
+		t.Fatal("dimming rule not found")
+	}
+	for _, target := range []string{".unreachable main", ".unreachable .counts"} {
+		if !bytes.Contains(rule[1], []byte(target)) {
+			t.Errorf("%s is not dimmed", target)
+		}
+	}
+}
