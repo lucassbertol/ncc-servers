@@ -6,8 +6,6 @@ import (
 	"slices"
 	"sync"
 	"time"
-
-	"ncc/internal/store"
 )
 
 const (
@@ -136,7 +134,7 @@ func (s *server) login(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
-	setSessionCookie(w, id, int(store.SessionLifetime/time.Second))
+	setSessionCookie(w, id, 0) // until the browser is closed
 	w.WriteHeader(http.StatusNoContent)
 }
 

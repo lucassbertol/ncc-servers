@@ -10,8 +10,9 @@ import (
 
 var ErrWeakPassword = errors.New("a senha deve ter de 8 a 72 bytes")
 
-// SessionLifetime is how long a login lasts.
-const SessionLifetime = 7 * 24 * time.Hour
+// SessionIdle is how long an unused login is kept. The browser holds it only
+// while it is open.
+const SessionIdle = 30 * 24 * time.Hour
 
 func init() {
 	schema = append(schema, `
@@ -76,15 +77,29 @@ func (s *Store) CreateSession(now time.Time) (string, error) {
 		return "", err
 	}
 	_, err = s.db.Exec(`INSERT INTO sessions (hash, expires_at) VALUES (?, ?)`,
-		hashSecret(id), now.Add(SessionLifetime).Unix())
+		hashSecret(id), now.Add(SessionIdle).Unix())
 	return id, err
 }
 
+// ValidSession reports whether the session exists and renews it.
 func (s *Store) ValidSession(id string, now time.Time) (bool, error) {
-	var n int
-	err := s.db.QueryRow(`SELECT COUNT(*) FROM sessions WHERE hash = ? AND expires_at > ?`,
-		hashSecret(id), now.Unix()).Scan(&n)
-	return n > 0, err
+	hash := hashSecret(id)
+	var expires int64
+	err := s.db.QueryRow(`SELECT expires_at FROM sessions WHERE hash = ? AND expires_at > ?`,
+		hash, now.Unix()).Scan(&expires)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	// Written at most once an hour: the wall asks every few seconds.
+	if renewed := now.Add(SessionIdle).Unix(); renewed-expires >= int64(time.Hour/time.Second) {
+		if _, err := s.db.Exec(`UPDATE sessions SET expires_at = ? WHERE hash = ?`, renewed, hash); err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 func (s *Store) DeleteSession(id string) error {

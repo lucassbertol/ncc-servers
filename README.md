@@ -45,6 +45,12 @@ NCC_PUBLIC_URL=http://192.168.0.10:8080
 
 Depois reinicie com `sudo systemctl restart ncc-panel`.
 
+## Login
+
+O acesso vale enquanto o navegador estiver aberto: termina ao clicar em **Sair**, ao fechar o navegador ou ao reiniciar o computador. Um navegador configurado para restaurar a sessão anterior pode mantê-lo. No painel, um acesso sem uso por 30 dias é descartado, e trocar a senha encerra todos.
+
+Quem usar um computador com o painel aberto tem acesso completo, inclusive para remover servidores.
+
 ## Adicionar um servidor
 
 1. No painel, clique em **Adicionar servidor** e informe um nome.

@@ -2,6 +2,7 @@ package store
 
 import (
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -57,11 +58,8 @@ func TestSessions(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !valid(t, s, id, t0.Add(6*24*time.Hour)) {
-		t.Error("valid at 6 days")
-	}
-	if valid(t, s, id, t0.Add(7*24*time.Hour+time.Second)) {
-		t.Error("expired after 7 days")
+	if valid(t, s, id, t0.Add(SessionIdle+time.Second)) {
+		t.Error("an unused session expires after 30 days")
 	}
 	if valid(t, s, "", t0) || valid(t, s, "nope", t0) {
 		t.Error("unknown session accepted")
@@ -81,11 +79,42 @@ func TestSessions(t *testing.T) {
 	}
 }
 
+func TestSessionRenewsWithUse(t *testing.T) {
+	s := openTemp(t)
+	id, _ := s.CreateSession(t0)
+	day := 24 * time.Hour
+	for _, d := range []time.Duration{29, 58, 87} {
+		if !valid(t, s, id, t0.Add(d*day)) {
+			t.Fatalf("used session expired on day %d", d)
+		}
+	}
+	if valid(t, s, id, t0.Add(118*day)) {
+		t.Error("expires 30 days after the last use")
+	}
+}
+
+func TestSessionSurvivesReopen(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "panel.db")
+	s, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id, _ := s.CreateSession(t0)
+	s.Close()
+	if s, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if !valid(t, s, id, t0.Add(time.Hour)) {
+		t.Error("a restart of the panel must not end the session")
+	}
+}
+
 func TestMaintainDeletesExpiredSessions(t *testing.T) {
 	s := openTemp(t)
 	s.CreateSession(t0)
-	s.CreateSession(t0.Add(5 * 24 * time.Hour))
-	if err := s.Maintain(t0.Add(8 * 24 * time.Hour)); err != nil {
+	s.CreateSession(t0.Add(20 * 24 * time.Hour))
+	if err := s.Maintain(t0.Add(31 * 24 * time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if n := count(t, s, "sessions"); n != 1 {
