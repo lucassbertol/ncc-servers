@@ -13,6 +13,9 @@ const clock = (ts, long) =>
 const moment = (ts) =>
 	new Date(ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
+// The height follows the window, so the charts are readable on a large screen.
+const chartHeight = () => Math.round(Math.min(340, Math.max(200, innerHeight * 0.28)));
+
 const latest = (values) => {
 	for (let i = values.length - 1; i >= 0; i--) if (values[i] != null) return i;
 	return null;
@@ -44,27 +47,32 @@ export function chart(title, { format, max }) {
 
 	function build() {
 		u?.destroy();
-		const axis = { stroke: css("--muted"), grid: { stroke: css("--grid"), width: 1 }, ticks: { show: false }, font: `12px ${css("--font")}` };
+		const root = parseFloat(getComputedStyle(document.documentElement).fontSize); // 1rem in pixels
+		const axis = { stroke: css("--muted"), grid: { stroke: css("--grid"), width: 1 }, ticks: { show: false }, font: `${Math.round(root * 0.8)}px ${css("--font")}` };
 		u = new uPlot({
 			width: Math.max(plot.clientWidth, 200),
-			height: 180,
+			height: chartHeight(),
 			legend: { show: false },
 			cursor: { drag: { x: false, y: false }, y: false },
 			scales: { y: { range: max ? [0, max] : (_, __, high) => [0, Math.max(high || 0, 1024) * 1.1] } },
 			axes: [
-				{ ...axis, values: (_, ticks) => ticks.map((t) => clock(t, long)), space: 70 },
+				{ ...axis, values: (_, ticks) => ticks.map((t) => clock(t, long)), space: root * 5, size: root * 2.5 },
 				// Without a fixed maximum the values are bytes: tick on powers of two.
-				{ ...axis, values: (_, ticks) => ticks.map(format), size: 76, ...(!max && { incrs: POWERS }) },
+				{ ...axis, values: (_, ticks) => ticks.map(format), size: root * 5.5, ...(!max && { incrs: POWERS }) },
 			],
 			series: [{}, ...names.map((name, i) => ({ label: name, stroke: css(`--series-${i + 1}`), width: 2, points: { size: 6 } }))],
 			hooks: { setCursor: [(self) => read(self.cursor.idx)] },
 		}, data, plot);
 	}
 
-	const observer = new ResizeObserver(() => {
-		if (u && plot.clientWidth > 0) u.setSize({ width: Math.max(plot.clientWidth, 200), height: 180 });
-	});
+	const resize = () => {
+		empty.style.height = `${chartHeight()}px`;
+		if (u && plot.clientWidth > 0) u.setSize({ width: Math.max(plot.clientWidth, 200), height: chartHeight() });
+	};
+	const observer = new ResizeObserver(resize);
 	observer.observe(plot);
+	addEventListener("resize", resize); // the height alone may change
+	resize();
 	const theme = matchMedia("(prefers-color-scheme: dark)");
 	const repaint = () => data && names.length && build();
 	theme.addEventListener("change", repaint);
@@ -97,6 +105,7 @@ export function chart(title, { format, max }) {
 		},
 		destroy() {
 			observer.disconnect();
+			removeEventListener("resize", resize);
 			theme.removeEventListener("change", repaint);
 			u?.destroy();
 		},

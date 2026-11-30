@@ -60,6 +60,15 @@ O código aparece uma única vez. Se perder, abra o servidor e use **Gerar novo 
 
 Para monitorar a máquina do painel, adicione-a como qualquer outro servidor.
 
+## Na TV
+
+A página inicial é um mural: um cartão por servidor, com CPU, RAM, o disco mais cheio, o gráfico de CPU da última hora e o aviso de serviços com falha. Os cartões diminuem conforme entram servidores; em Full HD, até 24 cabem sem rolagem. Servidores offline aparecem primeiro, em vermelho.
+
+- Use Chrome, Edge ou Firefox atualizados no computador ligado à TV.
+- Clique em **Tela cheia**; os botões e o ponteiro somem quando o mouse fica parado.
+- Desligue a suspensão e o apagamento de tela nas configurações do computador: a página não consegue impedir isso.
+- Se as bordas forem cortadas, ajuste o tamanho da imagem na TV (modo "PC" ou "ajustar à tela").
+
 ## Remover um servidor
 
 Use **Remover** no painel (apaga o histórico). No servidor, desinstale o agente:
@@ -70,7 +79,7 @@ curl -fsSL http://IP-DO-PAINEL:8080/install.sh | sudo sh -s -- --uninstall
 
 ## Atualizar
 
-No painel, atualize o código e rode de novo `make build` e `sudo ./deploy/install-panel.sh`. Em cada servidor, o agente é atualizado com:
+No painel, atualize o código e rode de novo `make build` e `sudo ./deploy/install-panel.sh` (copiando antes `bin` e `deploy`, se compilar em outra máquina). Os dados são mantidos. Depois, recarregue a página no navegador. Os agentes só precisam ser atualizados quando mudarem. Em cada servidor, o agente é atualizado com:
 
 ```bash
 curl -fsSL http://IP-DO-PAINEL:8080/install.sh | sudo sh
@@ -112,6 +121,7 @@ A comunicação é **HTTP, sem criptografia**. Quem conseguir capturar ou altera
 | Comando | O que faz |
 |---|---|
 | `make test` | Testes |
+| `make test-js` | Testes da interface (precisa de Node 22) |
 | `make vet` | Análise estática |
 | `make build` | Compila o agente (duas arquiteturas) e o painel |
 | `make e2e` | Painel e agente reais, do envio até o "offline" |

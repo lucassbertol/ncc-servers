@@ -122,7 +122,7 @@ export function detailView(id) {
 		more);
 	const gone = h("div", { class: "empty-state", hidden: true }, h("h2", {}, "Servidor não encontrado"),
 		h("p", {}, "Ele pode ter sido removido."));
-	const element = h("section", {}, h("p", {}, h("a", { href: "#/" }, "‹ Todos os servidores")), content, gone);
+	const element = h("section", {}, h("p", {}, h("a", { class: "back", href: "#/" }, "‹ Todos os servidores")), content, gone);
 
 	async function history() {
 		const request = ++loaded;
