@@ -1,5 +1,26 @@
+# Programas compilados (make build)
 bin/
-.cache/
 internal/web/dist/*
 !internal/web/dist/.gitkeep
+
+# Dados locais: banco do painel (senha, servidores e histórico) e caches
+.cache/
+*.db
+*.db-wal
+*.db-shm
+
+# Configuração e segredos
+.env
+*.env
+*.pem
+*.key
+
+# Arquivos de trabalho de ferramentas e editores
 .superpowers/
+.claude/
+.vscode/
+.idea/
+*.swp
+*.log
+*~
+.DS_Store
