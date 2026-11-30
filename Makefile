@@ -12,10 +12,14 @@ endif
 PKG ?= ./...
 ARGS ?=
 
-.PHONY: test vet build agent panel e2e test-install tidy
+.PHONY: test test-js vet build agent panel e2e test-install tidy
 
 test:
 	$(GO) test $(ARGS) $(PKG)
+
+# Needs Node 22, only for development.
+test-js:
+	node --test internal/web/jstest/*.test.mjs
 
 vet:
 	$(GO) vet ./...

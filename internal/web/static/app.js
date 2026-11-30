@@ -1,15 +1,24 @@
 import { api } from "./api.js";
 import { closeDialogs } from "./dom.js";
 import { detailView } from "./detail.js";
-import { listView } from "./list.js";
 import { loginView } from "./login.js";
+import { wallView } from "./wall.js";
 
 const REFRESH = 10_000;
+const IDLE_AFTER = 5_000; // in full screen, then the controls hide
 const root = document.getElementById("view");
 const banner = document.getElementById("banner");
 const logout = document.getElementById("logout");
+const session = document.getElementById("session"); // visible while signed in
+const tools = document.getElementById("tools");
+const fullscreen = document.getElementById("fullscreen");
 
-let view = null; // { element, refresh() , destroy?() }
+function setBanner(show) {
+	banner.hidden = !show;
+	document.body.classList.toggle("unreachable", show);
+}
+
+let view = null; // { element, refresh(), destroy?(), tools? }
 let timer = null;
 let running = null; // the view being refreshed
 
@@ -17,19 +26,20 @@ function show(next) {
 	view?.destroy?.();
 	view = next;
 	closeDialogs();
+	tools.replaceChildren(...(next.tools ?? []));
 	root.replaceChildren(next.element);
 	tick();
 }
 
 function route() {
-	logout.hidden = false;
+	session.hidden = false;
 	const server = location.hash.match(/^#\/servidor\/(\d+)$/);
-	show(server ? detailView(Number(server[1])) : listView());
+	show(server ? detailView(Number(server[1])) : wallView());
 }
 
 function login() {
-	logout.hidden = true;
-	banner.hidden = true;
+	session.hidden = true;
+	setBanner(false);
 	show(loginView(route));
 }
 
@@ -42,10 +52,10 @@ async function tick() {
 	running = current;
 	try {
 		await current.refresh();
-		if (view === current) banner.hidden = true;
+		if (view === current) setBanner(false);
 	} catch (error) {
 		if (view === current && error.status !== 401) {
-			banner.hidden = false;
+			setBanner(true);
 			if (error.status !== 0 && error.status < 500) console.error(error);
 		}
 	} finally {
@@ -58,10 +68,10 @@ async function tick() {
 }
 
 addEventListener("session-ended", () => {
-	if (!logout.hidden) login();
+	if (!session.hidden) login();
 });
 addEventListener("hashchange", () => {
-	if (!logout.hidden) route();
+	if (!session.hidden) route();
 });
 addEventListener("refresh-now", () => tick());
 document.addEventListener("visibilitychange", () => tick());
@@ -71,18 +81,37 @@ logout.addEventListener("click", async () => {
 		await api("POST", "/api/logout");
 		login();
 	} catch {
-		banner.hidden = false;
+		setBanner(true);
 	}
+});
+
+// The browser only enters full screen after a click.
+fullscreen.hidden = !document.fullscreenEnabled;
+fullscreen.addEventListener("click", () => {
+	(document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen())
+		.catch(console.error);
+});
+
+let idleTimer = null;
+function wake() {
+	clearTimeout(idleTimer);
+	document.body.classList.remove("idle");
+	if (document.fullscreenElement) idleTimer = setTimeout(() => document.body.classList.add("idle"), IDLE_AFTER);
+}
+for (const type of ["mousemove", "mousedown", "keydown", "touchstart"]) addEventListener(type, wake, { passive: true });
+document.addEventListener("fullscreenchange", () => {
+	fullscreen.textContent = document.fullscreenElement ? "Sair da tela cheia" : "Tela cheia";
+	wake();
 });
 
 async function start() {
 	try {
 		const state = await api("GET", "/api/auth/status");
-		banner.hidden = true;
+		setBanner(false);
 		if (state.logged_in) route();
 		else login();
 	} catch {
-		banner.hidden = false;
+		setBanner(true);
 		setTimeout(start, REFRESH);
 	}
 }

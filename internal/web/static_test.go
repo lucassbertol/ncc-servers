@@ -11,20 +11,21 @@ import (
 func TestStaticFiles(t *testing.T) {
 	p := newPanel(t)
 	for path, ctype := range map[string]string{
-		"/":                           "text/html",
-		"/style.css":                  "text/css",
-		"/icon.svg":                   "image/svg+xml",
-		"/app.js":                     "text/javascript",
-		"/api.js":                     "text/javascript",
-		"/dom.js":                     "text/javascript",
-		"/list.js":                    "text/javascript",
-		"/detail.js":                  "text/javascript",
-		"/charts.js":                  "text/javascript",
-		"/login.js":                   "text/javascript",
-		"/format.js":                  "text/javascript",
-		"/vendor/uPlot.iife.min.js":   "text/javascript",
-		"/vendor/uPlot.min.css":       "text/css",
-		"/vendor/LICENSE":             "text/plain",
+		"/":                         "text/html",
+		"/style.css":                "text/css",
+		"/icon.svg":                 "image/svg+xml",
+		"/app.js":                   "text/javascript",
+		"/api.js":                   "text/javascript",
+		"/dom.js":                   "text/javascript",
+		"/wall.js":                  "text/javascript",
+		"/detail.js":                "text/javascript",
+		"/charts.js":                "text/javascript",
+		"/login.js":                 "text/javascript",
+		"/format.js":                "text/javascript",
+		"/layout.js":                "text/javascript",
+		"/vendor/uPlot.iife.min.js": "text/javascript",
+		"/vendor/uPlot.min.css":     "text/css",
+		"/vendor/LICENSE":           "text/plain",
 	} {
 		w := p.expect(request{method: "GET", path: path}, 200)
 		if got := w.Header().Get("Content-Type"); !strings.HasPrefix(got, ctype) {
