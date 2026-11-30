@@ -21,6 +21,9 @@ type summary struct {
 	Mem          *float64 `json:"mem"`
 	Disk         *float64 `json:"disk"` // the fullest partition
 	Uptime       *uint64  `json:"uptime_seconds"`
+	// CPU of each minute of the last hour, oldest first.
+	CPUHistory     []*float64 `json:"cpu_history"`
+	FailedServices *int       `json:"failed_services"` // how many
 }
 
 type detail struct {
@@ -111,6 +114,10 @@ func summarize(v store.Server, now time.Time) summary {
 	if l.System != nil {
 		out.Uptime = &l.System.UptimeSeconds
 	}
+	if l.FailedServices != nil {
+		n := len(*l.FailedServices)
+		out.FailedServices = &n
+	}
 	return out
 }
 
@@ -121,9 +128,17 @@ func (s *server) list(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	now := s.opts.Now()
+	recent, err := s.st.RecentCPU(now)
+	if err != nil {
+		internalError(w, err)
+		return
+	}
 	out := make([]summary, len(servers))
 	for i, v := range servers {
 		out[i] = summarize(v, now)
+		if out[i].CPUHistory = recent[v.ID]; out[i].CPUHistory == nil {
+			out[i].CPUHistory = make([]*float64, store.RecentPoints)
+		}
 	}
 	rank := func(v summary) int {
 		if v.Status == "offline" {

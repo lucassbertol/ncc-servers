@@ -107,6 +107,35 @@ func (s *Store) History(id int64, rng string, now time.Time) (Series, error) {
 	return h, nil
 }
 
+// RecentPoints is one point per minute of the last hour.
+const RecentPoints = 60
+
+// RecentCPU is the average CPU of each minute of the last hour, oldest first,
+// for every server that has samples in it.
+func (s *Store) RecentCPU(now time.Time) (map[int64][]*float64, error) {
+	start := (now.Unix()/60 - RecentPoints + 1) * 60
+	rows, err := s.db.Query(`SELECT server_id, ts / 60 * 60 AS minute, AVG(cpu)
+		FROM samples_raw WHERE ts >= ? AND ts < ? GROUP BY server_id, minute`,
+		start, start+RecentPoints*60)
+	if err != nil {
+		return nil, err
+	}
+	out := map[int64][]*float64{}
+	err = each(rows, func() error {
+		var id, minute int64
+		var cpu *float64
+		if err := rows.Scan(&id, &minute, &cpu); err != nil {
+			return err
+		}
+		if out[id] == nil {
+			out[id] = make([]*float64, RecentPoints)
+		}
+		out[id][(minute-start)/60] = cpu
+		return nil
+	})
+	return out, err
+}
+
 func each(rows *sql.Rows, f func() error) error {
 	defer rows.Close()
 	for rows.Next() {

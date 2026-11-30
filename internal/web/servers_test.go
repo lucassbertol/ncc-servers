@@ -201,3 +201,63 @@ func TestPublicURL(t *testing.T) {
 		t.Fatal(body)
 	}
 }
+
+func TestListRecentAndFailed(t *testing.T) {
+	p := newPanel(t)
+	c := p.login()
+	add := func(name string, ago time.Duration, sample proto.Sample) {
+		v, _, err := p.st.CreateServer(name, p.now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ago >= 0 {
+			if err := p.st.AddSample(v.ID, p.now.Add(-ago), sample); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	cpu := 42.0
+	two := []string{"a.service", "b.service"}
+	none := []string{}
+	add("two", 0, proto.Sample{CPUPercent: &cpu, FailedServices: &two})
+	add("none", 0, proto.Sample{FailedServices: &none})
+	add("unknown", 0, proto.Sample{})
+	add("gone", 5*time.Minute, proto.Sample{CPUPercent: &cpu, FailedServices: &two})
+	add("waiting", -1, proto.Sample{})
+	type item struct {
+		Name   string
+		Disk   *float64   `json:"disk"`
+		CPU    []*float64 `json:"cpu_history"`
+		Failed *int       `json:"failed_services"`
+	}
+	body := p.expect(request{method: "GET", path: "/api/servers", cookie: c}, 200).Body.Bytes()
+	got := map[string]item{}
+	for _, v := range decode[[]item](t, body) {
+		got[v.Name] = v
+		if len(v.CPU) != 60 {
+			t.Errorf("%s: %d points", v.Name, len(v.CPU))
+		}
+	}
+	if f := got["two"].Failed; f == nil || *f != 2 {
+		t.Errorf("two: %v", f)
+	}
+	if f := got["none"].Failed; f == nil || *f != 0 {
+		t.Errorf("none: %v", f)
+	}
+	for _, name := range []string{"unknown", "gone", "waiting"} {
+		if got[name].Failed != nil {
+			t.Errorf("%s: failed services must be null", name)
+		}
+	}
+	if got["two"].Disk != nil {
+		t.Error("online without disks: disk must be null")
+	}
+	if v := got["two"].CPU[59]; v == nil || *v != 42 {
+		t.Errorf("newest point: %v", v)
+	}
+	for _, v := range got["waiting"].CPU {
+		if v != nil {
+			t.Fatal("waiting server has history")
+		}
+	}
+}

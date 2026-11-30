@@ -256,3 +256,38 @@ func TestDeleteServerDeletesHistory(t *testing.T) {
 		}
 	}
 }
+
+func TestRecentCPU(t *testing.T) {
+	s := openTemp(t)
+	a, _ := mustCreate(t, s, "a")
+	b, _ := mustCreate(t, s, "b")
+	silent, _ := mustCreate(t, s, "silent")
+	now := t0.Add(30 * time.Second) // t0 starts a minute
+	add(t, s, a.ID, t0, cpuSample(10))
+	add(t, s, a.ID, t0.Add(20*time.Second), cpuSample(30))
+	add(t, s, a.ID, t0.Add(-59*time.Minute), cpuSample(5))
+	add(t, s, a.ID, t0.Add(-60*time.Minute), cpuSample(99))
+	add(t, s, b.ID, t0.Add(-time.Minute), cpuSample(70))
+	got, err := s.RecentCPU(now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	va, vb := got[a.ID], got[b.ID]
+	if len(va) != RecentPoints || len(vb) != RecentPoints {
+		t.Fatalf("lengths %d %d", len(va), len(vb))
+	}
+	want(t, va[59], 20)
+	want(t, va[0], 5)
+	want(t, vb[58], 70)
+	if va[58] != nil || vb[59] != nil {
+		t.Error("minutes without samples must be empty and servers separate")
+	}
+	for _, v := range va {
+		if v != nil && *v == 99 {
+			t.Error("sample older than one hour included")
+		}
+	}
+	if _, ok := got[silent.ID]; ok {
+		t.Error("server without samples must be absent")
+	}
+}
