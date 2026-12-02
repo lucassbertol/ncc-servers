@@ -17,7 +17,7 @@ const moment = (ts) =>
 const chartHeight = () =>
 	document.documentElement.classList.contains("tv")
 		? Math.round(Math.min(340, Math.max(200, innerHeight * 0.28)))
-		: 180;
+		: 210;
 
 const latest = (values) => {
 	for (let i = values.length - 1; i >= 0; i--) if (values[i] != null) return i;
