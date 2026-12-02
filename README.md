@@ -60,12 +60,14 @@ O código aparece uma única vez. Se perder, abra o servidor e use **Gerar novo 
 
 Para monitorar a máquina do painel, adicione-a como qualquer outro servidor.
 
-## Na TV
+## Modo desktop e modo TV
 
-A página inicial é um mural: um cartão por servidor, com CPU, RAM, o disco mais cheio, o gráfico de CPU da última hora e o aviso de serviços com falha. Os cartões diminuem conforme entram servidores; em Full HD, até 24 cabem sem rolagem. Servidores offline aparecem primeiro, em vermelho.
+O painel abre no **modo desktop**: uma tabela compacta, com um bloco por servidor acima dela. O botão **Modo TV** muda para o mural e entra em tela cheia; **Modo desktop** volta. Cada navegador lembra o modo escolhido. Esc sai da tela cheia sem sair do modo TV.
+
+No modo TV há um cartão por servidor, com CPU, RAM, o disco mais cheio, o gráfico de CPU da última hora e o aviso de serviços com falha. Os cartões diminuem conforme entram servidores; em Full HD, até 24 cabem sem rolagem. Servidores offline aparecem primeiro, em vermelho.
 
 - Use Chrome, Edge ou Firefox atualizados no computador ligado à TV.
-- Clique em **Tela cheia**; os botões e o ponteiro somem quando o mouse fica parado.
+- Depois de recarregar a página, clique em **Tela cheia**; os botões e o ponteiro somem quando o mouse fica parado.
 - Desligue a suspensão e o apagamento de tela nas configurações do computador: a página não consegue impedir isso.
 - Se as bordas forem cortadas, ajuste o tamanho da imagem na TV (modo "PC" ou "ajustar à tela").
 

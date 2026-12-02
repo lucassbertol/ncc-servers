@@ -1,32 +1,12 @@
+import { addServer } from "./add.js";
 import { api } from "./api.js";
-import { commandBox, dialog, form, h, status } from "./dom.js";
+import { h, status } from "./dom.js";
 import { STATUS, duration, isHigh, percent } from "./format.js";
 import { layout, sparkPath } from "./layout.js";
 
 const SVG = "http://www.w3.org/2000/svg";
 const METRICS = [["CPU", "cpu"], ["RAM", "mem"], ["Disco", "disk"]];
 const GAP = 16;
-
-function addServer() {
-	dialog("Adicionar servidor", (close) => {
-		const input = h("input", { id: "name", maxlength: 64, required: true, autocomplete: "off", autofocus: true });
-		const body = h("div");
-		body.append(
-			form(
-				async () => {
-					const created = await api("POST", "/api/servers", { name: input.value });
-					body.replaceChildren(...commandBox(created.command, close));
-					dispatchEvent(new Event("refresh-now"));
-				},
-				h("label", { for: "name" }, "Nome do servidor"),
-				input,
-				h("div", { class: "actions" }, h("button", { type: "submit" }, "Adicionar"),
-					h("button", { type: "button", class: "quiet", onclick: close }, "Cancelar")),
-			),
-		);
-		return [body];
-	});
-}
 
 function sparkline() {
 	const svg = document.createElementNS(SVG, "svg");

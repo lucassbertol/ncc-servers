@@ -13,8 +13,11 @@ const clock = (ts, long) =>
 const moment = (ts) =>
 	new Date(ts * 1000).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
 
-// The height follows the window, so the charts are readable on a large screen.
-const chartHeight = () => Math.round(Math.min(340, Math.max(200, innerHeight * 0.28)));
+// On the TV the height follows the window; on the desktop it is fixed.
+const chartHeight = () =>
+	document.documentElement.classList.contains("tv")
+		? Math.round(Math.min(340, Math.max(200, innerHeight * 0.28)))
+		: 180;
 
 const latest = (values) => {
 	for (let i = values.length - 1; i >= 0; i--) if (values[i] != null) return i;
@@ -74,7 +77,15 @@ export function chart(title, { format, max }) {
 	addEventListener("resize", resize); // the height alone may change
 	resize();
 	const theme = matchMedia("(prefers-color-scheme: dark)");
-	const repaint = () => data && names.length && build();
+	// A chart without data has no legend yet, so it is only redrawn when it
+	// gets data again.
+	const repaint = () => {
+		signature = "";
+		if (u && !plot.hidden) {
+			signature = JSON.stringify([names, long]);
+			build();
+		}
+	};
 	theme.addEventListener("change", repaint);
 
 	return {
