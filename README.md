@@ -8,6 +8,22 @@ Painel web para a rede local que mostra se os seus servidores Linux estão no ar
 
 O painel não guarda senha nem chave de nenhum servidor. O agente roda sem privilégios e não abre portas.
 
+## Telas
+
+Os servidores das imagens são fictícios.
+
+### Modo desktop
+
+![Tabela com seis servidores: um offline, um com disco em 93% e um com serviço em falha](imagens/modo-desktop.png)
+
+### Modo TV
+
+![Mural com um cartão por servidor, números grandes e gráfico de CPU da última hora](imagens/modo-tv.png)
+
+### Detalhe de um servidor
+
+![Uso atual, informações do sistema e gráficos de histórico de um servidor](imagens/detalhe.png)
+
 ## Requisitos
 
 - Painel e servidores na mesma rede local, **que você considere confiável** (veja [Segurança](#segurança)).
