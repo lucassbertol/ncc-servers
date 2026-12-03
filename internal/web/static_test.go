@@ -17,6 +17,7 @@ func TestStaticFiles(t *testing.T) {
 		"/app.js":                   "text/javascript",
 		"/api.js":                   "text/javascript",
 		"/dom.js":                   "text/javascript",
+		"/age.js":                   "text/javascript",
 		"/mode.js":                  "text/javascript",
 		"/list.js":                  "text/javascript",
 		"/add.js":                   "text/javascript",

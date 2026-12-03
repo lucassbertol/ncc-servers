@@ -1,7 +1,8 @@
 import { addServer } from "./add.js";
+import { ageText, aging } from "./age.js";
 import { api } from "./api.js";
 import { h, status } from "./dom.js";
-import { STATUS, duration, isHigh, percent } from "./format.js";
+import { STATUS, isHigh, percent } from "./format.js";
 import { layout, sparkPath } from "./layout.js";
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -30,20 +31,25 @@ function card(server) {
 	const spark = sparkline();
 	const silence = h("p", { class: "silence" });
 	const failed = h("p", { class: "failing" });
+	const ip = h("span", { class: "ip" });
+	const age = h("span", { class: "age" });
+	const meta = h("div", { class: "meta" }, ip, age);
 	const element = h("a", { class: "card", href: `#/servidor/${server.id}` },
-		h("div", { class: "head" }, name, state), numbers, spark.element, silence, failed);
-	return { element, name, state, metrics, numbers, spark, silence, failed };
+		h("div", { class: "head" }, name, state), meta, numbers, spark.element, silence, failed);
+	return { element, name, state, metrics, numbers, spark, silence, failed, ip, age, data: server };
 }
 
 function fill(c, s) {
+	c.data = s;
 	c.element.className = `card ${s.status}`;
+	c.ip.textContent = s.ip ?? "";
 	c.name.textContent = c.name.title = s.name;
 	c.state.replaceChildren(status(s.status));
 	const online = s.status === "online";
 	c.numbers.hidden = c.spark.element.hidden = !online;
 	c.silence.hidden = online;
+	c.age.hidden = !online; // a silent card says it in large letters
 	// Old numbers are never shown for a silent server.
-	c.silence.textContent = s.status === "offline" ? `sem dados há ${duration(s.seconds_since)}` : "ainda não enviou dados";
 	METRICS.forEach(([, key], i) => {
 		const m = c.metrics[i];
 		const value = online ? s[key] : null;
@@ -98,6 +104,13 @@ export function wallView() {
 		if (counts.textContent !== text) counts.replaceChildren(...parts); // announced only on change
 	}
 
+	const ages = aging((now) => {
+		for (const c of cards.values()) {
+			const text = ageText(c.data.status, now(c.data.seconds_since));
+			c.age.textContent = c.silence.textContent = text;
+		}
+	});
+
 	return {
 		element,
 		tools: [counts, clock, h("button", { onclick: addServer }, "Adicionar servidor")],
@@ -120,12 +133,14 @@ export function wallView() {
 				// Moving a card drops keyboard focus, so only move when the order changed.
 				if (wall.children[i] !== c.element) wall.insertBefore(c.element, wall.children[i] ?? null);
 			});
+			ages.received();
 			arrange();
 		},
 		destroy() {
 			observer.disconnect();
 			removeEventListener("resize", arrange);
 			clearInterval(clockTimer);
+			ages.stop();
 		},
 	};
 }

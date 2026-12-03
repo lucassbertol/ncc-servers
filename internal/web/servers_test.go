@@ -261,3 +261,42 @@ func TestListRecentAndFailed(t *testing.T) {
 		}
 	}
 }
+
+// The address identifies the machine, so it stays when the server is silent.
+func TestListIP(t *testing.T) {
+	p := newPanel(t)
+	c := p.login()
+	add := func(name string, ago time.Duration, sample proto.Sample) {
+		v, _, err := p.st.CreateServer(name, p.now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if ago >= 0 {
+			if err := p.st.AddSample(v.ID, p.now.Add(-ago), sample); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	add("on", 0, proto.Sample{System: &proto.System{IP: "192.0.2.10"}})
+	add("off", 5*time.Minute, proto.Sample{System: &proto.System{IP: "192.0.2.11"}})
+	add("unknown", 0, proto.Sample{System: &proto.System{}})
+	add("waiting", -1, proto.Sample{})
+	type item struct {
+		Name string
+		IP   *string `json:"ip"`
+	}
+	got := map[string]*string{}
+	for _, v := range decode[[]item](t, p.expect(request{method: "GET", path: "/api/servers", cookie: c}, 200).Body.Bytes()) {
+		got[v.Name] = v.IP
+	}
+	for name, want := range map[string]string{"on": "192.0.2.10", "off": "192.0.2.11"} {
+		if got[name] == nil || *got[name] != want {
+			t.Errorf("%s: %v, want %s", name, got[name], want)
+		}
+	}
+	for _, name := range []string{"unknown", "waiting"} {
+		if got[name] != nil {
+			t.Errorf("%s: ip must be null, got %q", name, *got[name])
+		}
+	}
+}

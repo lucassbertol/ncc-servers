@@ -1,5 +1,6 @@
 // The home page of the desktop mode: a compact table.
 import { addServer } from "./add.js";
+import { ageText, aging } from "./age.js";
 import { api } from "./api.js";
 import { h, meter, status } from "./dom.js";
 import { STATUS, duration } from "./format.js";
@@ -9,27 +10,32 @@ const COLUMNS = ["Nome", "Status", "CPU", "RAM", "Disco", "No ar há"];
 function row(server) {
 	const name = h("a", { href: `#/servidor/${server.id}` });
 	const failed = h("span", { class: "flag" });
+	const ip = h("small", { class: "ip" });
+	const age = h("small", { class: "age" });
+	const silence = h("span", { class: "silence" });
 	const cells = COLUMNS.map((label, i) => h(i === 0 ? "th" : "td", { "data-label": label, scope: i === 0 && "row" }));
-	cells[0].append(name, failed);
-	return { element: h("tr", {}, ...cells), name, failed, cells };
+	cells[0].append(name, failed, ip);
+	return { element: h("tr", {}, ...cells), name, failed, ip, age, silence, cells, data: server };
 }
 
 function fill(r, s) {
+	r.data = s;
 	r.element.className = s.status;
 	r.name.textContent = s.name;
+	r.ip.textContent = s.ip ?? "";
 	const n = s.status === "online" ? s.failed_services : 0;
 	r.failed.hidden = !n;
 	r.failed.textContent = `⚠ ${n}`;
 	r.failed.title = n === 1 ? "1 serviço com falha" : `${n} serviços com falha`;
-	r.cells[1].replaceChildren(status(s.status));
+	r.age.hidden = s.status !== "online";
+	r.cells[1].replaceChildren(status(s.status), r.age);
 	if (s.status === "online") {
 		r.cells[2].replaceChildren(meter(s.cpu));
 		r.cells[3].replaceChildren(meter(s.mem));
 		r.cells[4].replaceChildren(meter(s.disk));
 		r.cells[5].replaceChildren(duration(s.uptime_seconds));
 	} else {
-		const message = s.status === "offline" ? `sem dados há ${duration(s.seconds_since)}` : "ainda não enviou dados";
-		r.cells[2].replaceChildren(h("span", { class: "silence" }, message));
+		r.cells[2].replaceChildren(r.silence);
 	}
 	// An idle server uses one wide cell for the message.
 	const idle = s.status !== "online";
@@ -67,8 +73,16 @@ export function listView() {
 			}, STATUS[s.status].symbol)));
 	}
 
+	const ages = aging((now) => {
+		for (const r of rows.values()) {
+			const text = ageText(r.data.status, now(r.data.seconds_since));
+			r.age.textContent = r.silence.textContent = text;
+		}
+	});
+
 	return {
 		element,
+		destroy: ages.stop,
 		async refresh() {
 			const servers = await api("GET", "/api/servers");
 			empty.hidden = servers.length > 0;
@@ -88,6 +102,7 @@ export function listView() {
 				// Moving a row drops keyboard focus, so only move when the order changed.
 				if (body.children[i] !== r.element) body.insertBefore(r.element, body.children[i] ?? null);
 			});
+			ages.received();
 		},
 	};
 }

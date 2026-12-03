@@ -24,6 +24,7 @@ type summary struct {
 	// CPU of each minute of the last hour, oldest first.
 	CPUHistory     []*float64 `json:"cpu_history"`
 	FailedServices *int       `json:"failed_services"` // how many
+	IP             *string    `json:"ip"`              // also for silent servers
 }
 
 type detail struct {
@@ -99,6 +100,9 @@ func share(used, total uint64) *float64 {
 func summarize(v store.Server, now time.Time) summary {
 	out := summary{ID: v.ID, Name: v.Name, Status: Status(v.LastSeen, now), SecondsSince: secondsSince(v.LastSeen, now)}
 	l := v.Latest
+	if l != nil && l.System != nil && l.System.IP != "" {
+		out.IP = &l.System.IP
+	}
 	if out.Status != "online" || l == nil {
 		return out
 	}

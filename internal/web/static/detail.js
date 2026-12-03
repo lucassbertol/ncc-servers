@@ -1,3 +1,4 @@
+import { ageText, aging } from "./age.js";
 import { api } from "./api.js";
 import { chart } from "./charts.js";
 import { commandBox, dialog, form, h, meter, status } from "./dom.js";
@@ -99,6 +100,10 @@ export function detailView(id) {
 	};
 	const name = h("h1");
 	const state = h("p", { class: "state" });
+	const since = h("span", { class: "age" });
+	const ages = aging((now) => {
+		since.textContent = !server || server.status === "waiting" ? "" : `${ageText(server.status, now(server.seconds_since))}.`;
+	});
 	const list = h("dl", { class: "facts" });
 	const table = h("tbody");
 	const failed = h("div");
@@ -157,11 +162,11 @@ export function detailView(id) {
 			content.hidden = false;
 			document.title = `${server.name} · Monitor de servidores`;
 			name.textContent = server.name;
-			const age = duration(server.seconds_since);
-			state.replaceChildren(status(server.status), " ", {
+			state.replaceChildren(status(server.status), " ", since, " ", {
 				online: "", waiting: "Execute o comando de instalação no servidor.",
-				offline: `Sem dados há ${age}. Os valores abaixo são os últimos recebidos.`,
+				offline: "Os valores abaixo são os últimos recebidos.",
 			}[server.status]);
+			ages.received();
 			content.classList.toggle("stale", server.status === "offline");
 			list.replaceChildren(...facts(server.latest));
 			table.replaceChildren(...usage(server.latest));
@@ -170,6 +175,7 @@ export function detailView(id) {
 		},
 		destroy() {
 			loaded++;
+			ages.stop();
 			document.title = "Monitor de servidores";
 			Object.values(charts).forEach((c) => c.destroy());
 		},
