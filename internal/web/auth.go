@@ -90,9 +90,8 @@ func (s *server) authStatus(w http.ResponseWriter, r *http.Request) {
 }
 
 func setSessionCookie(w http.ResponseWriter, value string, maxAge int) {
-	// Not Secure: the panel is plain HTTP on the local network.
 	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Value: value, Path: "/",
-		MaxAge: maxAge, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		MaxAge: maxAge, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
 }
 
 func (s *server) login(w http.ResponseWriter, r *http.Request) {

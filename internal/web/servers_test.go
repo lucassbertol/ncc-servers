@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -35,14 +36,17 @@ func TestStatus(t *testing.T) {
 }
 
 func TestBaseURL(t *testing.T) {
-	for _, host := range []string{"192.168.0.10:8080", "[fd00::1]:8080", "painel.lan"} {
-		if got, err := BaseURL("", host); err != nil || got != "http://"+host {
+	for _, host := range []string{"192.168.0.10:8443", "[fd00::1]:8443", "painel.lan"} {
+		if got, err := BaseURL("", host); err != nil || got != "https://"+host {
 			t.Errorf("%q: %q %v", host, got, err)
 		}
 	}
-	got, err := BaseURL("http://monitor.lan:9000/", "$(id)")
-	if err != nil || got != "http://monitor.lan:9000" {
+	got, err := BaseURL("https://monitor.lan:9000/", "$(id)")
+	if err != nil || got != "https://monitor.lan:9000" {
 		t.Errorf("public url: %q %v", got, err)
+	}
+	if _, err := BaseURL("http://monitor.lan:9000", ""); err == nil {
+		t.Error("plain HTTP address accepted")
 	}
 }
 
@@ -54,10 +58,74 @@ func TestBaseURLRejectsInjection(t *testing.T) {
 	}
 }
 
-func TestInstallCommand(t *testing.T) {
-	got := InstallCommand("http://10.0.0.1:8080", "abc")
-	if got != "curl -fsSL http://10.0.0.1:8080/install.sh | sudo sh -s -- --token abc" {
+func TestCommands(t *testing.T) {
+	const curl = "curl -fsSLk --pinnedpubkey 'sha256//x+/=' https://10.0.0.1:8443/install.sh | sudo sh"
+	base, pin := "https://10.0.0.1:8443", "sha256//x+/="
+	if got := InstallCommand(base, pin, "abc"); got != curl+" -s -- --token abc" {
+		t.Error(got)
+	}
+	if got := UpdateCommand(base, pin); got != curl {
+		t.Error(got)
+	}
+	if got := UninstallCommand(base, pin); got != curl+" -s -- --uninstall" {
+		t.Error(got)
+	}
+}
+
+func TestAgentCommands(t *testing.T) {
+	p := newPanel(t)
+	p.expect(request{method: "GET", path: "/api/agent-commands"}, 401)
+	c := p.login()
+	got := decode[map[string]string](t, p.expect(request{method: "GET", path: "/api/agent-commands", cookie: c}, 200).Body.Bytes())
+	if got["update"] != UpdateCommand("https://192.168.0.10:8443", testPin) ||
+		got["uninstall"] != UninstallCommand("https://192.168.0.10:8443", testPin) {
 		t.Fatal(got)
+	}
+	p.expect(request{method: "GET", path: "/api/agent-commands", cookie: c, host: "$(id)"}, 400)
+}
+
+func TestAuthorityDownload(t *testing.T) {
+	p := newPanel(t)
+	w := p.expect(request{method: "GET", path: "/ca.crt"}, 200)
+	if w.Body.String() != "CA PEM" || w.Header().Get("Content-Type") != "application/x-x509-ca-cert" ||
+		!strings.Contains(w.Header().Get("Content-Disposition"), "ncc-ca.crt") {
+		t.Fatal(w.Body, w.Header())
+	}
+}
+
+// Plain HTTP only sends browsers to the right address: no page, no API, no
+// installer.
+func TestRedirect(t *testing.T) {
+	get := func(h http.Handler, method, host, path string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest(method, path, strings.NewReader("{}"))
+		r.Host = host
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+	h := Redirect("", "8443")
+	for host, want := range map[string]string{
+		"192.168.0.10:8080": "https://192.168.0.10:8443/", "painel.lan": "https://painel.lan:8443/",
+		"[fd00::1]:8080": "https://[fd00::1]:8443/",
+	} {
+		w := get(h, "GET", host, "/")
+		if w.Code != 302 || w.Header().Get("Location") != want {
+			t.Errorf("%s: %d %s", host, w.Code, w.Header().Get("Location"))
+		}
+	}
+	for _, r := range [][2]string{{"GET", "/install.sh"}, {"GET", "/download/ncc-agent-linux-amd64"},
+		{"GET", "/api/servers"}, {"POST", "/api/v1/metrics"}, {"POST", "/api/login"}, {"POST", "/"}} {
+		w := get(h, r[0], "192.168.0.10:8080", r[1])
+		if w.Code < 400 || w.Header().Get("Location") != "" || !strings.Contains(w.Body.String(), "https") {
+			t.Errorf("%v: %d %s", r, w.Code, w.Body)
+		}
+	}
+	if w := get(h, "GET", "a b", "/"); w.Code < 400 {
+		t.Error("bad host accepted")
+	}
+	w := get(Redirect("https://monitor.lan:8443", "8443"), "GET", "evil", "/")
+	if w.Header().Get("Location") != "https://monitor.lan:8443/" {
+		t.Error(w.Header())
 	}
 }
 
@@ -136,7 +204,7 @@ func TestServerLifecycle(t *testing.T) {
 		Token, Command string
 	}
 	made := decode[issued](t, create(`{"name":"web"}`, 201))
-	if made.Command != InstallCommand("http://192.168.0.10:8080", made.Token) {
+	if made.Command != InstallCommand("https://192.168.0.10:8443", testPin, made.Token) {
 		t.Fatal(made.Command)
 	}
 	create(`{"name":"WEB"}`, 409)
@@ -194,10 +262,10 @@ func TestMaliciousHostDoesNotReachCommand(t *testing.T) {
 }
 
 func TestPublicURL(t *testing.T) {
-	p := newPanel(t, func(o *Options) { o.PublicURL = "http://monitor.lan:8080" })
+	p := newPanel(t, func(o *Options) { o.PublicURL = "https://monitor.lan:8443" })
 	c := p.login()
 	body := p.expect(request{method: "POST", path: "/api/servers", body: `{"name":"web"}`, cookie: c}, 201).Body.String()
-	if !strings.Contains(body, "http://monitor.lan:8080/install.sh") {
+	if !strings.Contains(body, "https://monitor.lan:8443/install.sh") {
 		t.Fatal(body)
 	}
 }

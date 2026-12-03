@@ -15,6 +15,8 @@ import (
 
 type Options struct {
 	PublicURL string
+	Pin       string // of the key of the panel, for the commands
+	CAPEM     []byte // the authority certificate, for the browsers
 	Now       func() time.Time
 }
 
@@ -35,6 +37,7 @@ func New(st *store.Store, opts Options) http.Handler {
 	s.authRoutes()
 	s.serverRoutes()
 	s.installRoutes()
+	s.secureRoutes()
 	s.staticRoutes()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()

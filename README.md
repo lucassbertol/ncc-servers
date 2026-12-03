@@ -3,7 +3,7 @@
 Painel web para a rede local que mostra se os seus servidores Linux estão no ar e o uso de CPU, RAM, swap, disco e rede, com histórico de 30 dias e os serviços do systemd em falha. É um painel de consulta: não envia alertas nem executa comandos.
 
 ```
-[servidor: ncc-agent] --a cada 10 s--> [ncc-panel + SQLite] <-- navegador
+[servidor: ncc-agent] --HTTPS, a cada 10 s--> [ncc-panel + SQLite] <--HTTPS-- navegador
 ```
 
 O painel não guarda senha nem chave de nenhum servidor. O agente roda sem privilégios e não abre portas.
@@ -26,7 +26,7 @@ Os servidores das imagens são fictícios.
 
 ## Requisitos
 
-- Painel e servidores na mesma rede local, **que você considere confiável** (veja [Segurança](#segurança)).
+- Painel e servidores na mesma rede local (veja [Segurança](#segurança)).
 - Linux com systemd, em `amd64` ou `arm64`.
 - Nos servidores: `curl`, e o pacote `dbus` para a lista de serviços com falha.
 - Para compilar: `make` e Go 1.27, ou Docker (o `Makefile` usa a imagem `golang:1.27` quando não há Go).
@@ -47,19 +47,41 @@ sudo ./deploy/install-panel.sh
 sudo -u ncc-panel /usr/local/bin/ncc-panel set-password
 ```
 
-Abra `http://IP-DA-MAQUINA:8080`. Para usar outra porta (de 1024 a 65535), instale com `--port 9090`. Se houver firewall, libere a porta para a rede local. Para compilar em uma máquina e instalar em outra, copie as pastas `bin` e `deploy`; as duas precisam ter a mesma arquitetura.
+Abra `https://IP-DA-MAQUINA:8443`. A porta 8080 só redireciona o navegador para o endereço novo. Para mudar as portas, instale com `--port 9443` e `--redirect-port 9080` (ou `--redirect-port off`), entre 1024 e 65535. Se houver firewall, libere a porta do HTTPS para a rede local. Para compilar em uma máquina e instalar em outra, copie as pastas `bin` e `deploy`; as duas precisam ter a mesma arquitetura.
+
+### Certificado
+
+O painel cria o próprio certificado na primeira inicialização. Como nenhuma autoridade pública o assina, o navegador avisa no primeiro acesso.
+
+**Antes de digitar a senha**, confira a impressão digital. Na máquina do painel:
+
+```bash
+sudo -u ncc-panel /usr/local/bin/ncc-panel certificate
+```
+
+Ela precisa ser igual à que o navegador mostra no certificado da autoridade ("Monitor de servidores").
+
+Para o aviso sumir, importe a autoridade uma vez em cada computador. Baixe o arquivo em `https://IP-DA-MAQUINA:8443/ca.crt`, confira a impressão digital e importe:
+
+- **Chrome e Edge no Windows:** abra o arquivo, **Instalar certificado**, "Máquina local", **Colocar todos os certificados no repositório**, **Autoridades de Certificação Raiz Confiáveis**.
+- **Firefox:** Configurações, Privacidade e Segurança, **Ver certificados**, Autoridades, **Importar**, e marque a confiança para sites.
+- **Chrome no Linux:** `chrome://certificate-manager`, importar como autoridade confiável.
+
+Sem importar, o tráfego também é criptografado, mas o navegador não consegue confirmar que é o seu painel; um aviso que reapareça sem motivo merece desconfiança.
+
+A autoridade só pode assinar endereços de rede local e os nomes do painel. O certificado é reemitido sozinho quando o IP muda ou antes de vencer, sem nova importação.
 
 ### Endereço fixo
 
 Os agentes enviam dados para um endereço fixo. Dê à máquina do painel um IP fixo (ou uma reserva no roteador) ou um nome que não mude.
 
-O comando de instalação usa o endereço que está no seu navegador. **Acesse o painel pelo IP da rede, não por `localhost`**, ou fixe o endereço em `/etc/ncc-panel/env`:
+Os comandos usam o endereço que está no seu navegador. **Acesse o painel pelo IP da rede, não por `localhost`**, ou fixe o endereço em `/etc/ncc-panel/env`:
 
 ```
-NCC_PUBLIC_URL=http://192.168.0.10:8080
+NCC_PUBLIC_URL=https://192.168.0.10:8443
 ```
 
-Depois reinicie com `sudo systemctl restart ncc-panel`.
+Depois reinicie com `sudo systemctl restart ncc-panel`. Se o IP mudar, use **Atualizar agente** no painel (já no endereço novo) e rode o comando em cada servidor.
 
 ## Login
 
@@ -89,25 +111,25 @@ No modo TV há um cartão por servidor, com CPU, RAM, o disco mais cheio, o grá
 
 ## Remover um servidor
 
-Use **Remover** no painel (apaga o histórico). No servidor, desinstale o agente:
-
-```bash
-curl -fsSL http://IP-DO-PAINEL:8080/install.sh | sudo sh -s -- --uninstall
-```
+Use **Remover** no painel (apaga o histórico). A mesma janela mostra o comando que desinstala o agente do servidor.
 
 ## Atualizar
 
-No painel, atualize o código e rode de novo `make build` e `sudo ./deploy/install-panel.sh` (copiando antes `bin` e `deploy`, se compilar em outra máquina). Os dados são mantidos. Depois, recarregue a página no navegador. Os agentes só precisam ser atualizados quando mudarem. Em cada servidor, o agente é atualizado com:
+No painel, atualize o código e rode de novo `make build` e `sudo ./deploy/install-panel.sh` (copiando antes `bin` e `deploy`, se compilar em outra máquina). Os dados e o certificado são mantidos. Depois, recarregue a página no navegador.
 
-```bash
-curl -fsSL http://IP-DO-PAINEL:8080/install.sh | sudo sh
-```
+Os agentes só precisam ser atualizados quando mudarem: em cada servidor, rode o comando de **Atualizar agente**. O código é mantido.
 
-Se o endereço do painel mudar, rode esse mesmo comando com o endereço novo em cada servidor: o código é mantido. Use o IP da rede, não `localhost`.
+### Vindo de uma versão em HTTP
+
+1. Instale a versão nova do painel; ele passa para a porta 8443 e a antiga fica redirecionando.
+2. Libere a 8443 no firewall, se houver.
+3. Acesse `https://IP:8443`, confira o certificado e entre.
+4. **Troque a senha** (`set-password`): a antiga trafegou sem criptografia.
+5. Em cada servidor, use **Gerar novo código** e rode o comando. Até lá ele aparece offline.
 
 ## Backup
 
-Tudo fica em `/var/lib/ncc-panel`. Pare o serviço antes de copiar:
+Tudo fica em `/var/lib/ncc-panel`, inclusive as chaves do certificado: guarde a cópia com cuidado. Se essa pasta for perdida, será preciso importar um certificado novo nos navegadores e reinstalar os agentes. Pare o serviço antes de copiar:
 
 ```bash
 sudo systemctl stop ncc-panel
@@ -123,13 +145,16 @@ sudo systemctl start ncc-panel
 
 ## Segurança
 
-A comunicação é **HTTP, sem criptografia**. Quem conseguir capturar ou alterar o tráfego da rede local pode ler a senha do painel e os códigos dos agentes, e pode trocar o instalador ou o agente baixado, que são executados no servidor. Não exponha o painel à internet.
+Todo o tráfego usa HTTPS. Os agentes e o instalador só aceitam o painel que tem a chave instalada, mesmo que outro se apresente no mesmo endereço.
+
+O HTTPS não protege contra quem usa um computador com o painel aberto, contra a invasão da máquina do painel, nem contra prosseguir em um aviso de certificado sem conferir. Não exponha o painel à internet.
 
 ## Se algo não funcionar
 
 | Sintoma | Onde olhar |
 |---|---|
-| Servidor fica "aguardando" | `journalctl -u ncc-agent` no servidor: endereço do painel e firewall |
+| Servidor fica "aguardando" | `journalctl -u ncc-agent` no servidor: endereço do painel e firewall (porta 8443) |
+| "certificado do painel não confere" | O painel ganhou outra chave ou o endereço é de outra máquina; rode o comando de **Atualizar agente** |
 | "código recusado pelo painel" | O código foi trocado ou o servidor removido; gere um novo |
 | Sem lista de serviços | Instale o pacote `dbus` no servidor |
 | Painel não abre | `journalctl -u ncc-panel` na máquina do painel |

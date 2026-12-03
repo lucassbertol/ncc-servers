@@ -2,6 +2,8 @@ package agent
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,20 +17,58 @@ import (
 	"ncc/internal/proto"
 )
 
+const testPin = "sha256//47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+
 func TestLoadConfig(t *testing.T) {
-	env := func(url, token string) func(string) string {
+	env := func(url, pin, token string) func(string) string {
 		return func(k string) string {
-			return map[string]string{"NCC_PANEL_URL": url, "NCC_TOKEN": token}[k]
+			return map[string]string{"NCC_PANEL_URL": url, "NCC_PANEL_PIN": pin, "NCC_TOKEN": token}[k]
 		}
 	}
-	c, err := LoadConfig(env("http://10.0.0.1:8080/", "abc"))
-	if err != nil || c != (Config{PanelURL: "http://10.0.0.1:8080", Token: "abc"}) {
+	c, err := LoadConfig(env("https://10.0.0.1:8443/", testPin, "abc"))
+	if err != nil || c != (Config{PanelURL: "https://10.0.0.1:8443", Pin: testPin, Token: "abc"}) {
 		t.Fatalf("got %+v %v", c, err)
 	}
-	for _, bad := range [][2]string{{"", "abc"}, {"http://x", ""}, {"10.0.0.1:8080", "abc"}, {"ftp://x", "abc"}, {"http://", "abc"}} {
-		if _, err := LoadConfig(env(bad[0], bad[1])); err == nil {
+	for _, bad := range [][3]string{
+		{"", testPin, "abc"}, {"https://x", testPin, ""}, {"10.0.0.1:8443", testPin, "abc"},
+		{"http://x:8080", testPin, "abc"}, {"https://", testPin, "abc"},
+		{"https://x", "", "abc"}, {"https://x", "sha256//short", "abc"}, {"https://x", "md5//aaaa", "abc"},
+	} {
+		if _, err := LoadConfig(env(bad[0], bad[1], bad[2])); err == nil {
 			t.Errorf("%v: expected error", bad)
 		}
+	}
+}
+
+func pinOf(srv *httptest.Server) string {
+	sum := sha256.Sum256(srv.Certificate().RawSubjectPublicKeyInfo)
+	return "sha256//" + base64.StdEncoding.EncodeToString(sum[:])
+}
+
+// The code only travels to the panel that holds the pinned key. The test
+// certificate is not signed by any known authority, which does not matter.
+func TestClientAcceptsOnlyThePinnedKey(t *testing.T) {
+	reached := 0
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		reached++
+		w.WriteHeader(204)
+	}))
+	defer srv.Close()
+	cfg := Config{PanelURL: srv.URL, Pin: pinOf(srv), Token: "t"}
+	client := NewClient(cfg)
+	for range 2 { // including a resumed connection
+		if err := Send(context.Background(), client, cfg, proto.Sample{}); err != nil {
+			t.Fatal(err)
+		}
+		client.CloseIdleConnections()
+	}
+	other := Config{PanelURL: srv.URL, Pin: testPin, Token: "t"}
+	err := Send(context.Background(), NewClient(other), other, proto.Sample{})
+	if err == nil || !strings.Contains(err.Error(), "certificado do painel não confere") {
+		t.Fatalf("other key: %v", err)
+	}
+	if reached != 2 {
+		t.Fatalf("requests that reached the panel = %d", reached)
 	}
 }
 
@@ -66,7 +106,7 @@ func TestRunSurvivesOutage(t *testing.T) {
 	defer cancel()
 	var mu sync.Mutex
 	requests := 0
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		requests++
@@ -82,7 +122,7 @@ func TestRunSurvivesOutage(t *testing.T) {
 	defer srv.Close()
 	var logs []string
 	collections := 0
-	err := Run(ctx, Config{PanelURL: srv.URL, Token: "t"},
+	err := Run(ctx, Config{PanelURL: srv.URL, Pin: pinOf(srv), Token: "t"},
 		func(context.Context) (proto.Sample, []error) { collections++; return proto.Sample{}, nil },
 		time.Millisecond,
 		func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)) })
@@ -103,12 +143,12 @@ func TestRunDoesNotFollowRedirects(t *testing.T) {
 	followed := false
 	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { followed = true }))
 	defer other.Close()
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
 	}))
 	defer srv.Close()
 	var logs []string
-	Run(ctx, Config{PanelURL: srv.URL, Token: "t"},
+	Run(ctx, Config{PanelURL: srv.URL, Pin: pinOf(srv), Token: "t"},
 		func(context.Context) (proto.Sample, []error) { return proto.Sample{}, nil },
 		time.Millisecond,
 		func(f string, a ...any) { logs = append(logs, fmt.Sprintf(f, a...)); cancel() })

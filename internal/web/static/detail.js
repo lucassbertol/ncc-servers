@@ -7,6 +7,8 @@ import { bytes, duration, percent, rate, share } from "./format.js";
 const RANGES = ["1h", "6h", "24h", "7d", "30d"];
 let chosenRange = "1h"; // kept while navigating
 
+const agentCommands = () => api("GET", "/api/agent-commands");
+
 function actions(id, current) {
 	const buttons = (close, label, danger) =>
 		h("div", { class: "actions" }, h("button", { type: "submit", class: danger && "danger" }, label),
@@ -34,20 +36,39 @@ function actions(id, current) {
 		return [body];
 	});
 
-	const remove = () => dialog("Remover servidor", (close) => [
-		h("p", {}, `Remover “${current().name}” apaga todo o histórico e invalida o código. Não é possível desfazer.`),
-		h("p", {}, "O agente continua instalado no servidor. Para removê-lo, execute nele:"),
-		h("pre", {}, h("code", {}, `curl -fsSL ${location.origin}/install.sh | sudo sh -s -- --uninstall`)),
-		form(async () => {
-			await api("DELETE", `/api/servers/${id}`);
-			close();
-			location.hash = "#/";
-		}, buttons(close, "Remover servidor", true)),
-	]);
+	const update = () => dialog("Atualizar agente", (close) => {
+		const body = h("div", {}, h("p", {}, "Carregando…"));
+		agentCommands().then(
+			(commands) => body.replaceChildren(
+				h("p", {}, "Atualiza o programa no servidor e mantém o código."),
+				...commandBox(commands.update, close, false)),
+			(error) => body.replaceChildren(h("p", { class: "error" }, error.message)),
+		);
+		return [body];
+	});
+
+	const remove = () => dialog("Remover servidor", (close) => {
+		const command = h("code", {}, "Carregando…");
+		agentCommands().then(
+			(commands) => (command.textContent = commands.uninstall),
+			(error) => (command.textContent = error.message),
+		);
+		return [
+			h("p", {}, `Remover “${current().name}” apaga todo o histórico e invalida o código. Não é possível desfazer.`),
+			h("p", {}, "O agente continua instalado no servidor. Para removê-lo, execute nele:"),
+			h("pre", {}, command),
+			form(async () => {
+				await api("DELETE", `/api/servers/${id}`);
+				close();
+				location.hash = "#/";
+			}, buttons(close, "Remover servidor", true)),
+		];
+	});
 
 	return h("div", { class: "actions" },
 		h("button", { class: "quiet", onclick: rename }, "Renomear"),
 		h("button", { class: "quiet", onclick: rotate }, "Gerar novo código"),
+		h("button", { class: "quiet", onclick: update }, "Atualizar agente"),
 		h("button", { class: "quiet danger-text", onclick: remove }, "Remover"));
 }
 

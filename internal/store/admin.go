@@ -20,6 +20,27 @@ CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sessions (hash BLOB PRIMARY KEY, expires_at INTEGER NOT NULL);`)
 }
 
+// EndInsecureSessions ends, only once, the logins made while the panel spoke
+// plain HTTP.
+func (s *Store) EndInsecureSessions() error {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.Exec(`INSERT OR IGNORE INTO settings (key, value) VALUES ('https', '1')`)
+	if err != nil {
+		return err
+	}
+	if n, err := res.RowsAffected(); err != nil || n == 0 {
+		return err
+	}
+	if _, err := tx.Exec(`DELETE FROM sessions`); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *Store) passwordHash() ([]byte, error) {
 	var hash string
 	err := s.db.QueryRow(`SELECT value FROM settings WHERE key = 'password'`).Scan(&hash)

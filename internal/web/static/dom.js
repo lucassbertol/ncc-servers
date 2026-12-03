@@ -73,9 +73,10 @@ export function form(submit, ...children) {
 
 export const closeDialogs = () => document.querySelectorAll("dialog").forEach((d) => d.close());
 
-// commandBox shows the install command. The clipboard API does not exist on
-// plain HTTP, so copying selects the text.
-export function commandBox(command, close) {
+// commandBox shows a command to run on a server. secret says it carries a code
+// that cannot be shown again. Copying selects the text, which also works where
+// the clipboard API is unavailable.
+export function commandBox(command, close, secret = true) {
 	const text = h("textarea", { readonly: true, rows: 4, spellcheck: "false", "aria-label": "Comando de instalação" });
 	text.value = command;
 	const note = h("span", { role: "status" });
@@ -87,8 +88,8 @@ export function commandBox(command, close) {
 	return [
 		h("p", {}, "Cole este comando no terminal do servidor:"),
 		text,
-		h("p", { class: "caution" }, "O código não será mostrado de novo. Copie antes de fechar."),
+		secret && h("p", { class: "caution" }, "O código não será mostrado de novo. Copie antes de fechar."),
 		h("div", { class: "actions" }, h("button", { type: "button", onclick: copy }, "Copiar comando"),
 			h("button", { type: "button", class: "quiet", onclick: close }, "Fechar"), note),
-	];
+	].filter(Boolean);
 }

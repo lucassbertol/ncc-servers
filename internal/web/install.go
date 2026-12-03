@@ -34,6 +34,7 @@ func (s *server) install(w http.ResponseWriter, r *http.Request) {
 	}
 	script := strings.NewReplacer(
 		"__PANEL_URL__", base,
+		"__PANEL_PIN__", s.opts.Pin,
 		"__UNIT__", strings.TrimRight(agentUnit, "\n"),
 	).Replace(installScript)
 	w.Header().Set("Content-Type", "text/x-shellscript; charset=utf-8")

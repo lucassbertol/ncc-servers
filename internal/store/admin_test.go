@@ -121,3 +121,26 @@ func TestMaintainDeletesExpiredSessions(t *testing.T) {
 		t.Fatalf("sessions = %d", n)
 	}
 }
+
+// Cookies from the time of plain HTTP crossed the network in the clear.
+func TestEndInsecureSessionsRunsOnce(t *testing.T) {
+	s := openTemp(t)
+	s.SetPassword("12345678")
+	old, _ := s.CreateSession(t0)
+	if err := s.EndInsecureSessions(); err != nil {
+		t.Fatal(err)
+	}
+	if valid(t, s, old, t0) {
+		t.Error("the old session must end")
+	}
+	fresh, _ := s.CreateSession(t0)
+	if err := s.EndInsecureSessions(); err != nil {
+		t.Fatal(err)
+	}
+	if !valid(t, s, fresh, t0) {
+		t.Error("only the first time")
+	}
+	if ok, _ := s.CheckPassword("12345678"); !ok {
+		t.Error("the password is kept")
+	}
+}

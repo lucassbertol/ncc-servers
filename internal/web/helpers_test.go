@@ -12,6 +12,8 @@ import (
 	"ncc/internal/store"
 )
 
+const testPin = "sha256//47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+
 type panel struct {
 	t       *testing.T
 	st      *store.Store
@@ -27,7 +29,7 @@ func newPanel(t *testing.T, opts ...func(*Options)) *panel {
 	}
 	t.Cleanup(func() { st.Close() })
 	p := &panel{t: t, st: st, now: time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC)}
-	o := Options{Now: func() time.Time { return p.now }}
+	o := Options{Now: func() time.Time { return p.now }, Pin: testPin, CAPEM: []byte("CA PEM")}
 	for _, f := range opts {
 		f(&o)
 	}
@@ -61,7 +63,7 @@ func (p *panel) do(r request) *httptest.ResponseRecorder {
 	if r.remote != "" {
 		req.RemoteAddr = r.remote
 	}
-	req.Host = "192.168.0.10:8080"
+	req.Host = "192.168.0.10:8443"
 	if r.host != "" {
 		req.Host = r.host
 	}

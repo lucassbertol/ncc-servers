@@ -3,6 +3,8 @@
 set -eu
 
 PANEL_URL='__PANEL_URL__'
+# Only the panel holding this key is accepted.
+PANEL_PIN='__PANEL_PIN__'
 NAME=ncc-agent
 BIN=/usr/local/bin/ncc-agent
 CONFIG_DIR=/etc/ncc-agent
@@ -48,7 +50,7 @@ install_agent() {
 	say "Baixando o agente de $PANEL_URL ..."
 	mkdir -p "$(dirname "$BIN")"
 	TMP=$(mktemp "$BIN.XXXXXX")
-	curl -fsS --max-time 300 -o "$TMP" "$PANEL_URL/download/ncc-agent-linux-$arch" ||
+	curl -fsSk --pinnedpubkey "$PANEL_PIN" --max-time 300 -o "$TMP" "$PANEL_URL/download/ncc-agent-linux-$arch" ||
 		fail "não foi possível baixar o agente"
 	chmod 0755 "$TMP"
 	mv -f "$TMP" "$BIN"
@@ -63,17 +65,17 @@ install_agent() {
 	chmod 0755 "$CONFIG_DIR"
 	if [ -n "$token" ]; then
 		TMP=$(mktemp "$CONFIG.XXXXXX")
-		printf 'NCC_PANEL_URL=%s\nNCC_TOKEN=%s\n' "$PANEL_URL" "$token" > "$TMP"
+		printf 'NCC_PANEL_URL=%s\nNCC_PANEL_PIN=%s\nNCC_TOKEN=%s\n' "$PANEL_URL" "$PANEL_PIN" "$token" > "$TMP"
 		chown "root:$NAME" "$TMP"
 		chmod 0640 "$TMP"
 		mv -f "$TMP" "$CONFIG"
 		TMP=
 	else
-		# Keep the code, but follow the panel to the address used now.
+		# Keep the code, but follow the panel to the address and key of now.
 		TMP=$(mktemp "$CONFIG.XXXXXX")
 		{
-			printf 'NCC_PANEL_URL=%s\n' "$PANEL_URL"
-			grep -v '^NCC_PANEL_URL=' "$CONFIG" || true
+			printf 'NCC_PANEL_URL=%s\nNCC_PANEL_PIN=%s\n' "$PANEL_URL" "$PANEL_PIN"
+			grep -v -e '^NCC_PANEL_URL=' -e '^NCC_PANEL_PIN=' "$CONFIG" || true
 		} > "$TMP"
 		chown "root:$NAME" "$TMP"
 		chmod 0640 "$TMP"

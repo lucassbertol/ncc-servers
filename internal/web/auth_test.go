@@ -19,7 +19,7 @@ func TestLoginFlow(t *testing.T) {
 	p.expect(request{method: "POST", path: "/api/login", body: `{"password":"x"}`}, 409)
 	cookie := p.login()
 	if cookie.Name != "ncc_session" || !cookie.HttpOnly || cookie.SameSite != http.SameSiteStrictMode ||
-		cookie.Path != "/" || cookie.MaxAge != 0 || !cookie.Expires.IsZero() || cookie.RawExpires != "" || cookie.Secure {
+		cookie.Path != "/" || cookie.MaxAge != 0 || !cookie.Expires.IsZero() || cookie.RawExpires != "" || !cookie.Secure {
 		t.Fatalf("cookie = %+v", cookie)
 	}
 	if got := p.status(cookie); got != `{"logged_in":true,"password_set":true}` {

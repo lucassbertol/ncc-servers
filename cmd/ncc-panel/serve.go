@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
 	"log"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"ncc/internal/certs"
 	"ncc/internal/store"
 	"ncc/internal/web"
 )
@@ -18,7 +20,8 @@ import (
 // serve runs the panel until ctx ends.
 func serve(ctx context.Context, args []string) error {
 	flags := flag.NewFlagSet("serve", flag.ContinueOnError)
-	listen := flags.String("listen", ":8080", "endereço e porta")
+	listen := flags.String("listen", ":8443", "endereço e porta do HTTPS")
+	redirect := flags.String("redirect", ":8080", "porta em HTTP que só redireciona; \"off\" desliga")
 	data := flags.String("data", defaultData, "pasta de dados")
 	public := flags.String("public-url", os.Getenv("NCC_PUBLIC_URL"), "endereço do painel usado pelos servidores")
 	if err := flags.Parse(args); err != nil {
@@ -35,9 +38,24 @@ func serve(ctx context.Context, args []string) error {
 	}
 	defer st.Close()
 
+	if err := st.EndInsecureSessions(); err != nil {
+		return err
+	}
+	certificates, err := certs.Open(*data, certs.LocalNames(*public), time.Now(), log.Printf)
+	if err != nil {
+		return err
+	}
+
 	maintain := func() {
 		if err := st.Maintain(time.Now()); err != nil {
 			log.Printf("manutenção do histórico: %v", err)
+		}
+		// The address of the machine may change, and certificates expire.
+		changed, err := certificates.Refresh(certs.LocalNames(*public), time.Now())
+		if err != nil {
+			log.Printf("certificado: %v", err)
+		} else if changed {
+			log.Print("certificado reemitido")
 		}
 	}
 	maintain() // catches up after downtime
@@ -46,23 +64,44 @@ func serve(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	srv := &http.Server{
-		Handler:           web.New(st, web.Options{PublicURL: *public}),
-		ReadHeaderTimeout: 5 * time.Second,
-		ReadTimeout:       15 * time.Second,
-		WriteTimeout:      60 * time.Second, // the agent download
-		IdleTimeout:       60 * time.Second,
-		MaxHeaderBytes:    16 << 10,
-	}
-	done := make(chan error, 1)
-	go func() { done <- srv.Serve(listener) }()
-	log.Printf("painel em %s", listener.Addr())
+	defer listener.Close()
+	main := newServer(web.New(st, web.Options{PublicURL: *public, Pin: certificates.Pin(), CAPEM: certificates.CAPEM()}))
+	main.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: certificates.GetCertificate}
+	servers := []*http.Server{main}
+	done := make(chan error, 2)
 
+	if *redirect != "" && *redirect != "off" {
+		_, port, err := net.SplitHostPort(listener.Addr().String())
+		if err != nil {
+			return err
+		}
+		plain, err := net.Listen("tcp", *redirect)
+		if err != nil {
+			return err
+		}
+		secondary := newServer(web.Redirect(*public, port))
+		servers = append(servers, secondary)
+		go func() { done <- secondary.Serve(plain) }()
+		log.Printf("redirecionamento para https em %s", plain.Addr())
+	}
+	go func() { done <- main.ServeTLS(listener, "", "") }()
+	log.Printf("painel em https, %s", listener.Addr())
+
+	shutdown := func() error {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		var errs []error
+		for _, s := range servers {
+			errs = append(errs, s.Shutdown(ctx))
+		}
+		return errors.Join(errs...)
+	}
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
 	for {
 		select {
 		case err := <-done:
+			shutdown()
 			if errors.Is(err, http.ErrServerClosed) {
 				return nil
 			}
@@ -70,9 +109,18 @@ func serve(ctx context.Context, args []string) error {
 		case <-ticker.C:
 			maintain()
 		case <-ctx.Done():
-			shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-			defer cancel()
-			return srv.Shutdown(shutdown)
+			return shutdown()
 		}
+	}
+}
+
+func newServer(h http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      60 * time.Second, // the agent download
+		IdleTimeout:       60 * time.Second,
+		MaxHeaderBytes:    16 << 10,
 	}
 }

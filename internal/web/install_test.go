@@ -12,7 +12,7 @@ func TestInstallScript(t *testing.T) {
 	w := p.expect(request{method: "GET", path: "/install.sh"}, 200) // no session
 	script := w.Body.String()
 	for _, part := range []string{
-		`PANEL_URL='http://192.168.0.10:8080'`, "User=ncc-agent", "ProtectSystem=strict",
+		`PANEL_URL='https://192.168.0.10:8443'`, "PANEL_PIN='" + testPin + "'", `--pinnedpubkey "$PANEL_PIN"`, "NCC_PANEL_PIN=", "User=ncc-agent", "ProtectSystem=strict",
 		"EnvironmentFile=/etc/ncc-agent/config", "StartLimitIntervalSec=0", "--uninstall",
 	} {
 		if !strings.Contains(script, part) {

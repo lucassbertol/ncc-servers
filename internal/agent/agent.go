@@ -14,8 +14,6 @@ import (
 	"ncc/internal/proto"
 )
 
-const sendTimeout = 8 * time.Second
-
 // Send delivers one sample. The panel answers 204 on success.
 func Send(ctx context.Context, client *http.Client, cfg Config, s proto.Sample) error {
 	body, err := json.Marshal(s)
@@ -78,10 +76,7 @@ func rootCause(err error) string {
 // discarded.
 func Run(ctx context.Context, cfg Config, collect func(context.Context) (proto.Sample, []error),
 	interval time.Duration, logf func(string, ...any)) error {
-	client := &http.Client{
-		Timeout:       sendTimeout,
-		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-	}
+	client := NewClient(cfg)
 	sending := &changeLog{logf: logf}
 	collecting := &changeLog{logf: logf}
 

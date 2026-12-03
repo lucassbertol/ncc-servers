@@ -4,6 +4,8 @@
 package e2e
 
 import (
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"io"
 	"net"
@@ -11,6 +13,8 @@ import (
 	"net/http/cookiejar"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"regexp"
 	"runtime"
 	"strings"
 	"testing"
@@ -47,8 +51,19 @@ func TestEndToEnd(t *testing.T) {
 	}
 	addr := l.Addr().String()
 	l.Close()
-	base := "http://" + addr
-	start(t, nil, panelBin, "serve", "--listen", addr, "--data", data)
+	base := "https://" + addr
+	start(t, nil, panelBin, "serve", "--listen", addr, "--redirect", "off", "--data", data)
+	// Like a browser with the authority imported, the client verifies the panel.
+	roots := x509.NewCertPool()
+	for attempt := 0; ; attempt++ {
+		if pem, err := os.ReadFile(filepath.Join(data, "ca.crt")); err == nil && roots.AppendCertsFromPEM(pem) {
+			break
+		}
+		if attempt == 100 {
+			t.Fatal("no certificate")
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
 
 	set := exec.Command(panelBin, "set-password", "--data", data)
 	set.Stdin = strings.NewReader("senha-de-teste\n")
@@ -57,7 +72,8 @@ func TestEndToEnd(t *testing.T) {
 	}
 
 	jar, _ := cookiejar.New(nil)
-	client := &http.Client{Jar: jar, Timeout: 5 * time.Second}
+	client := &http.Client{Jar: jar, Timeout: 5 * time.Second,
+		Transport: &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots}}}
 	call := func(method, path, body string, status int, into any) {
 		t.Helper()
 		var resp *http.Response
@@ -88,7 +104,12 @@ func TestEndToEnd(t *testing.T) {
 	var created struct{ Token string }
 	call("POST", "/api/servers", `{"name":"teste"}`, 201, &created)
 
-	agent := start(t, []string{"NCC_PANEL_URL=" + base, "NCC_TOKEN=" + created.Token}, agentBin)
+	shown, err := exec.Command(panelBin, "certificate", "--data", data).Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pin := regexp.MustCompile(`sha256//\S+`).FindString(string(shown))
+	agent := start(t, []string{"NCC_PANEL_URL=" + base, "NCC_PANEL_PIN=" + pin, "NCC_TOKEN=" + created.Token}, agentBin)
 
 	waitFor := func(limit time.Duration, ready func(server) bool) {
 		t.Helper()

@@ -19,9 +19,11 @@ func run(args []string) error {
 			return serve(ctx, args[1:])
 		case "set-password":
 			return setPassword(args[1:], os.Stdin, os.Stdout)
+		case "certificate":
+			return certificate(args[1:], os.Stdout)
 		}
 	}
-	return errors.New("uso: ncc-panel serve [--listen :8080] [--data PASTA] [--public-url URL]\n     ncc-panel set-password [--data PASTA]")
+	return errors.New("uso: ncc-panel serve [--listen :8443] [--redirect :8080|off] [--data PASTA] [--public-url URL]\n     ncc-panel set-password [--data PASTA]\n     ncc-panel certificate [--data PASTA]")
 }
 
 func main() {

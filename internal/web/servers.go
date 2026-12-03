@@ -171,7 +171,7 @@ func (s *server) create(w http.ResponseWriter, r *http.Request) {
 		storeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, issued{v.ID, token, InstallCommand(base, token)})
+	writeJSON(w, http.StatusCreated, issued{v.ID, token, InstallCommand(base, s.opts.Pin, token)})
 }
 
 func (s *server) show(w http.ResponseWriter, r *http.Request, id int64) {
@@ -217,7 +217,7 @@ func (s *server) rotate(w http.ResponseWriter, r *http.Request, id int64) {
 		storeError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, issued{id, token, InstallCommand(base, token)})
+	writeJSON(w, http.StatusOK, issued{id, token, InstallCommand(base, s.opts.Pin, token)})
 }
 
 func (s *server) history(w http.ResponseWriter, r *http.Request, id int64) {
