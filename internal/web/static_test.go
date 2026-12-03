@@ -92,3 +92,25 @@ func TestUnreachableDimsOldNumbers(t *testing.T) {
 		}
 	}
 }
+
+// The panel is always dark, whatever the theme of the computer.
+func TestAlwaysDark(t *testing.T) {
+	read := func(name string) string {
+		data, err := fs.ReadFile(staticFiles, "static/"+name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(data)
+	}
+	if !strings.Contains(read("index.html"), `<meta name="color-scheme" content="dark">`) {
+		t.Error("the page must ask for dark controls before the styles load")
+	}
+	if !strings.Contains(read("style.css"), "color-scheme: dark;") {
+		t.Error("style must declare the dark scheme")
+	}
+	for _, name := range []string{"style.css", "charts.js", "app.js"} {
+		if strings.Contains(read(name), "prefers-color-scheme") {
+			t.Errorf("%s still follows the system theme", name)
+		}
+	}
+}

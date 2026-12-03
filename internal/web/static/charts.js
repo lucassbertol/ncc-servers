@@ -76,17 +76,6 @@ export function chart(title, { format, max }) {
 	observer.observe(plot);
 	addEventListener("resize", resize); // the height alone may change
 	resize();
-	const theme = matchMedia("(prefers-color-scheme: dark)");
-	// A chart without data has no legend yet, so it is only redrawn when it
-	// gets data again.
-	const repaint = () => {
-		signature = "";
-		if (u && !plot.hidden) {
-			signature = JSON.stringify([names, long]);
-			build();
-		}
-	};
-	theme.addEventListener("change", repaint);
 
 	return {
 		element,
@@ -117,7 +106,6 @@ export function chart(title, { format, max }) {
 		destroy() {
 			observer.disconnect();
 			removeEventListener("resize", resize);
-			theme.removeEventListener("change", repaint);
 			u?.destroy();
 		},
 	};
