@@ -1,4 +1,5 @@
 import { ageText, aging } from "./age.js";
+import { alertsSection } from "./alerts.js";
 import { api } from "./api.js";
 import { chart } from "./charts.js";
 import { commandBox, dialog, form, h, meter, status } from "./dom.js";
@@ -119,6 +120,7 @@ export function detailView(id) {
 		disk: chart("Disco", { format: percent, max: 100 }),
 		net: chart("Rede", { format: rate }),
 	};
+	const warnings = alertsSection(id);
 	const name = h("h1");
 	const state = h("p", { class: "state" });
 	const since = h("span", { class: "age" });
@@ -143,6 +145,7 @@ export function detailView(id) {
 		h("div", { class: "columns" },
 			h("section", { class: "panel" }, h("h2", {}, "Uso atual"), h("table", { class: "usage" }, table)),
 			h("section", { class: "panel" }, h("h2", {}, "Sistema"), list, h("h2", {}, "Serviços"), failed)),
+		warnings.element,
 		h("div", { class: "title" }, h("h2", {}, "Histórico"), picker),
 		h("div", { class: "charts" }, ...Object.values(charts).map((c) => c.element)),
 		more);
@@ -192,7 +195,7 @@ export function detailView(id) {
 			list.replaceChildren(...facts(server.latest));
 			table.replaceChildren(...usage(server.latest));
 			failed.replaceChildren(services(server.latest));
-			await history();
+			await Promise.all([history(), warnings.refresh()]);
 		},
 		destroy() {
 			loaded++;

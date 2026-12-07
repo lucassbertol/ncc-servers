@@ -111,8 +111,6 @@ No modo TV há um cartão por servidor, com CPU, RAM, o disco mais cheio, o grá
 
 ## Avisos pelo Telegram
 
-Primeira etapa: a configuração do bot. O envio de avisos virá numa próxima versão.
-
 1. No Telegram, converse com **@BotFather**, envie `/newbot` e copie o token.
 2. Mande uma mensagem ao seu bot, ou adicione-o ao grupo que vai receber os avisos.
 3. No painel, clique em **Configurações**, cole o token, use **Detectar chat**, escolha o chat e **Salvar**.
@@ -121,6 +119,22 @@ Primeira etapa: a configuração do bot. O envio de avisos virá numa próxima v
 A máquina do painel precisa acessar `api.telegram.org` na porta 443.
 
 O token e o chat ficam só na máquina do painel, gravados no banco **criptografados** com uma chave em `/etc/ncc-panel/secret.key`, criada pelo instalador. O token nunca volta para o navegador. Uma cópia do banco sozinha não revela o token; **guarde o backup da chave separado do backup do banco**. Quem tem root na máquina do painel ligada consegue ler o token.
+
+### Avisos de cada servidor
+
+Na página de cada servidor, a seção **Avisos** tem uma linha por item: fora do ar, CPU, RAM, swap, cada disco e serviços com falha. Em cada uma:
+
+- **Ligado:** se o item gera aviso.
+- **Limite:** a porcentagem que dispara o aviso.
+- **Avisar após:** por quanto tempo seguido o item precisa ficar acima do limite.
+- **Lembrar a cada:** de quanto em quanto tempo o aviso se repete enquanto continuar acima, ou nunca.
+- **Testar:** manda agora o valor atual do item.
+
+Exemplo: CPU com limite 90%, avisar após 5 min e lembrar a cada 10 min. Se a CPU ficar em 90% ou mais por 5 minutos, chega um aviso; se continuar, outro a cada 10 minutos; depois de 1 minuto abaixo do limite, chega "voltou ao normal". Uma leitura abaixo antes dos 5 minutos zera a contagem.
+
+Padrões: fora do ar após 1 min sem dados; CPU e RAM em 90% por 5 min; discos em 85% na hora; serviços com falha na hora; lembrete a cada 10 min. Swap começa desligado. Enquanto um servidor está fora do ar, os outros avisos dele ficam suspensos.
+
+Os avisos saem um de cada vez, com 3 segundos entre eles, para o Telegram não recusar mensagens. Depois de reiniciar, o painel não repete avisos já enviados e espera 2 minutos antes de avisar "fora do ar".
 
 ## Remover um servidor
 

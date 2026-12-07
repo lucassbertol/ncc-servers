@@ -12,7 +12,10 @@ import (
 	"path/filepath"
 	"time"
 
+	"ncc/internal/alerts"
 	"ncc/internal/certs"
+	"ncc/internal/notify"
+	"ncc/internal/proto"
 	"ncc/internal/store"
 	"ncc/internal/web"
 )
@@ -66,8 +69,16 @@ func serve(ctx context.Context, args []string) error {
 		return err
 	}
 	defer listener.Close()
+	secrets := loadSecrets(*secretKey, log.Printf)
+	// One bot: messages go out one at a time, 3 s apart.
+	queue := notify.New(web.TelegramSender(st, secrets, nil), 3*time.Second, 500, log.Printf)
+	queueCtx, stopQueue := context.WithCancel(ctx)
+	defer stopQueue()
+	go queue.Run(queueCtx)
+	engine := &alerts.Engine{St: st, Enqueue: queue.Enqueue, Ready: web.TelegramReady(st, secrets),
+		Started: time.Now(), Location: time.Local}
 	main := newServer(web.New(st, web.Options{PublicURL: *public, Pin: certificates.Pin(), CAPEM: certificates.CAPEM(),
-		Secrets: loadSecrets(*secretKey, log.Printf)}))
+		Secrets: secrets, Enqueue: queue.Enqueue}))
 	main.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: certificates.GetCertificate}
 	servers := []*http.Server{main}
 	done := make(chan error, 2)
@@ -100,6 +111,8 @@ func serve(ctx context.Context, args []string) error {
 	}
 	ticker := time.NewTicker(time.Minute)
 	defer ticker.Stop()
+	checks := time.NewTicker(proto.Interval)
+	defer checks.Stop()
 	for {
 		select {
 		case err := <-done:
@@ -110,6 +123,10 @@ func serve(ctx context.Context, args []string) error {
 			return err
 		case <-ticker.C:
 			maintain()
+		case <-checks.C:
+			if err := engine.Tick(time.Now()); err != nil {
+				log.Printf("avisos: %v", err)
+			}
 		case <-ctx.Done():
 			return shutdown()
 		}

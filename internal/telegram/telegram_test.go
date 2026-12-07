@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -124,5 +125,16 @@ func TestSlowTelegram(t *testing.T) {
 	}
 	if New().HTTP.Timeout != 10*time.Second {
 		t.Error("default timeout must be 10 s")
+	}
+}
+
+func TestTooManyRequests(t *testing.T) {
+	c := fake(t, func(string, map[string]any) (int, string) {
+		return 429, `{"ok":false,"error_code":429,"description":"Too Many Requests: retry after 7","parameters":{"retry_after":7}}`
+	})
+	err := c.Send(context.Background(), token, 1, "x")
+	var wait *RetryAfter
+	if !errors.As(err, &wait) || wait.Wait != 7*time.Second {
+		t.Fatalf("got %v", err)
 	}
 }

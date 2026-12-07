@@ -38,6 +38,11 @@ type Chat struct {
 	Type  string `json:"type"`
 }
 
+// RetryAfter means Telegram asked to wait before sending again.
+type RetryAfter struct{ Wait time.Duration }
+
+func (e *RetryAfter) Error() string { return fmt.Sprintf("o Telegram pediu para aguardar %s", e.Wait) }
+
 // ErrUnreachable means Telegram could not be reached.
 var ErrUnreachable = errors.New("sem acesso ao Telegram; confira se esta máquina acessa a internet")
 
@@ -66,12 +71,18 @@ func (c *Client) call(ctx context.Context, token, method string, params, result 
 		OK          bool            `json:"ok"`
 		Description string          `json:"description"`
 		Result      json.RawMessage `json:"result"`
+		Parameters  struct {
+			RetryAfter int `json:"retry_after"`
+		} `json:"parameters"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&answer); err != nil {
 		// A proxy or an outage of Telegram answers without its JSON.
 		return fmt.Errorf("%w (o Telegram respondeu %s)", ErrUnreachable, resp.Status)
 	}
 	if !answer.OK {
+		if resp.StatusCode == http.StatusTooManyRequests {
+			return &RetryAfter{Wait: time.Duration(max(answer.Parameters.RetryAfter, 1)) * time.Second}
+		}
 		description := strings.ReplaceAll(answer.Description, token, "…")
 		if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusNotFound {
 			return errors.New("o Telegram recusou o token")

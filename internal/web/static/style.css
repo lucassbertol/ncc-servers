@@ -258,3 +258,24 @@ html:not(.tv) {
 .help { margin-top: 1.2rem; color: var(--muted); }
 .help summary { cursor: pointer; color: var(--accent); }
 .help ol { padding-left: 1.3rem; }
+
+/* Alerts of a server */
+.alerts-panel { margin-bottom: 1.5rem; }
+.alerts-panel .title { margin-bottom: .4rem; }
+.alerts-panel .title p { margin: 0; }
+.alert-table { overflow-x: auto; }
+.alerts th, .alerts td { padding: .35rem .5rem; white-space: nowrap; }
+.alerts thead th { color: var(--muted); font-size: .85rem; border-bottom: 1px solid var(--line); }
+.alerts tbody tr + tr { border-top: 1px solid var(--grid); }
+.alerts input[type="number"] { width: 4.5rem; padding: .3rem .4rem; }
+.alerts input[type="checkbox"] { width: 1.15rem; height: 1.15rem; }
+.alerts select { font: inherit; padding: .3rem .4rem; border: 1px solid var(--muted); border-radius: 5px; background: var(--surface); color: var(--ink); }
+.firing { color: var(--bad); font-weight: 600; }
+@media (max-width: 640px) {
+	.alerts thead { display: none; }
+	.alerts, .alerts tbody { display: block; }
+	.alerts tbody tr { display: grid; grid-template-columns: auto 1fr auto; gap: .3rem .5rem; padding: .5rem 0; align-items: center; }
+	.alerts td, .alerts th { padding: 0; white-space: normal; }
+	.alerts td[data-label] { grid-column: 2 / -1; display: flex; justify-content: space-between; align-items: center; }
+	.alerts td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .85rem; }
+}

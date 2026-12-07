@@ -17,10 +17,12 @@ import (
 
 type Options struct {
 	PublicURL string
-	Pin       string           // of the key of the panel, for the commands
-	CAPEM     []byte           // the authority certificate, for the browsers
-	Secrets   *secret.Box      // nil when the key file is missing
-	Telegram  *telegram.Client // nil means the real Telegram
+	Pin       string                 // of the key of the panel, for the commands
+	CAPEM     []byte                 // the authority certificate, for the browsers
+	Secrets   *secret.Box            // nil when the key file is missing
+	Telegram  *telegram.Client       // nil means the real Telegram
+	Enqueue   func(text string) bool // the queue of Telegram messages
+	Location  *time.Location         // for the times in messages
 	Now       func() time.Time
 }
 
@@ -37,6 +39,12 @@ func New(st *store.Store, opts Options) http.Handler {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
+	if opts.Location == nil {
+		opts.Location = time.Local
+	}
+	if opts.Enqueue == nil {
+		opts.Enqueue = func(string) bool { return false }
+	}
 	if opts.Telegram == nil {
 		opts.Telegram = telegram.New()
 	}
@@ -47,6 +55,7 @@ func New(st *store.Store, opts Options) http.Handler {
 	s.installRoutes()
 	s.secureRoutes()
 	s.telegramRoutes()
+	s.alertRoutes()
 	s.staticRoutes()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()

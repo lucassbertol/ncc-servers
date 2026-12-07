@@ -11,6 +11,8 @@ import (
 	"sync"
 	"time"
 
+	"ncc/internal/secret"
+	"ncc/internal/store"
 	"ncc/internal/telegram"
 )
 
@@ -64,15 +66,19 @@ var errNoTelegram = errors.New("o Telegram não está configurado")
 // loadTelegram answers the stored configuration; broken means it exists but
 // the current key cannot open it.
 func (s *server) loadTelegram() (cfg telegramConfig, found, broken bool, err error) {
-	value, found, err := s.st.Setting(telegramSetting)
+	return loadTelegramConfig(s.st, s.opts.Secrets)
+}
+
+func loadTelegramConfig(st *store.Store, box *secret.Box) (cfg telegramConfig, found, broken bool, err error) {
+	value, found, err := st.Setting(telegramSetting)
 	if err != nil || !found {
 		return cfg, false, false, err
 	}
 	sealed, err := base64.StdEncoding.DecodeString(value)
-	if err != nil || s.opts.Secrets == nil {
+	if err != nil || box == nil {
 		return cfg, true, true, nil
 	}
-	plain, err := s.opts.Secrets.Open(sealed, []byte(telegramSetting))
+	plain, err := box.Open(sealed, []byte(telegramSetting))
 	if err != nil || json.Unmarshal(plain, &cfg) != nil {
 		return telegramConfig{}, true, true, nil
 	}
@@ -241,4 +247,30 @@ func (s *server) telegramTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// TelegramReady tells whether alerts can be sent.
+func TelegramReady(st *store.Store, box *secret.Box) func() bool {
+	return func() bool {
+		_, found, broken, err := loadTelegramConfig(st, box)
+		return err == nil && found && !broken
+	}
+}
+
+// TelegramSender sends a message to the configured chat. It reads the
+// configuration on every message, so a change applies at once.
+func TelegramSender(st *store.Store, box *secret.Box, client *telegram.Client) func(context.Context, string) error {
+	if client == nil {
+		client = telegram.New()
+	}
+	return func(ctx context.Context, text string) error {
+		cfg, found, broken, err := loadTelegramConfig(st, box)
+		if err != nil {
+			return err
+		}
+		if !found || broken {
+			return errNoTelegram
+		}
+		return client.Send(ctx, cfg.Token, cfg.ChatID, text)
+	}
 }
