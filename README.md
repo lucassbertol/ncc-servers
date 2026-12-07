@@ -22,7 +22,7 @@ Os servidores, endereços e o chat do Telegram das imagens são fictícios.
 
 ### Detalhe de um servidor, com os avisos
 
-![Uso atual, sistema, a seção de avisos com um disco em alerta e a verificação diária, e os gráficos de histórico](imagens/detalhe.png)
+![Uso atual, sistema, a seção de avisos com um disco em alerta e a verificação diária, e os gráficos de histórico](imagens/detalhe-avisos.png)
 
 ### Configuração do Telegram
 
