@@ -10,19 +10,23 @@ O painel não guarda senha nem chave de nenhum servidor. O agente roda sem privi
 
 ## Telas
 
-Os servidores das imagens são fictícios.
+Os servidores, endereços e o chat do Telegram das imagens são fictícios.
 
 ### Modo desktop
 
-![Tabela com seis servidores: um offline, um com disco em 93% e um com serviço em falha](imagens/modo-desktop.png)
+![Tabela com seis servidores, com IP e tempo desde a última atualização: um offline, um com disco em 93% e um com serviço em falha](imagens/modo-desktop.png)
 
 ### Modo TV
 
-![Mural com um cartão por servidor, números grandes e gráfico de CPU da última hora](imagens/modo-tv.png)
+![Mural com um cartão por servidor, números grandes, IP, tempo de atualização e gráfico de CPU da última hora](imagens/modo-tv.png)
 
-### Detalhe de um servidor
+### Detalhe de um servidor, com os avisos
 
-![Uso atual, informações do sistema e gráficos de histórico de um servidor](imagens/detalhe.png)
+![Uso atual, sistema, a seção de avisos com um disco em alerta e a verificação diária, e os gráficos de histórico](imagens/detalhe.png)
+
+### Configuração do Telegram
+
+![Tela de configuração do bot do Telegram, com o token oculto e o chat escolhido](imagens/configuracoes.png)
 
 ## Requisitos
 
