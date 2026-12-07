@@ -66,6 +66,11 @@ inside "! echo $PASSWORD | ncc-panel set-password"
 inside "echo $PASSWORD | runuser -u ncc-panel -- ncc-panel set-password"
 login
 
+step "secret key for the Telegram settings"
+inside '[ "$(stat -c %a:%U:%G:%s /etc/ncc-panel/secret.key)" = 640:root:ncc-panel:32 ]'
+inside 'sha256sum /etc/ncc-panel/secret.key > /root/key.sum'
+inside "$(api $PANEL/api/telegram) | grep -q '\"available\":true'"
+
 step "agent install with the command shown by the panel"
 command=$(inside "$(api -d "'{\"name\":\"debian\"}'" $PANEL/api/servers)" | sed -n 's/.*"command":"\([^"]*\)".*/\1/p')
 [ -n "$command" ]
@@ -107,6 +112,7 @@ inside 'grep -q -- "--listen :8443 --redirect off" /etc/systemd/system/ncc-panel
 inside '! curl -s http://127.0.0.1:8080/'
 inside '/src/deploy/install-panel.sh --redirect-port 8080'
 inside "! /src/deploy/install-panel.sh --port 80"
+inside 'sha256sum -c /root/key.sum' # reinstalling keeps the key
 inside "! /src/deploy/install-panel.sh --port 8080 --redirect-port 8080"
 # Taking the redirect port for HTTPS turns the redirect off.
 inside '/src/deploy/install-panel.sh --port 8080'

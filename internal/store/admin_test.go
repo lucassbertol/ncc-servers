@@ -144,3 +144,24 @@ func TestEndInsecureSessionsRunsOnce(t *testing.T) {
 		t.Error("the password is kept")
 	}
 }
+
+func TestSettings(t *testing.T) {
+	s := openTemp(t)
+	if _, ok, err := s.Setting("telegram"); ok || err != nil {
+		t.Fatal(ok, err)
+	}
+	s.SetSetting("telegram", "a")
+	s.SetSetting("telegram", "b")
+	if v, ok, _ := s.Setting("telegram"); !ok || v != "b" {
+		t.Fatal(v, ok)
+	}
+	if err := s.DeleteSetting("telegram"); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := s.Setting("telegram"); ok {
+		t.Fatal("deleted setting still there")
+	}
+	if err := s.DeleteSetting("telegram"); err != nil {
+		t.Fatal("deleting twice must not fail")
+	}
+}

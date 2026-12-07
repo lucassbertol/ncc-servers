@@ -7,6 +7,8 @@ BIN=/usr/local/bin/ncc-panel
 UNIT=/etc/systemd/system/ncc-panel.service
 DATA=/var/lib/ncc-panel
 ENV_FILE=/etc/ncc-panel/env
+# Protects the Telegram settings. Kept apart from the database and never replaced.
+SECRET_KEY=/etc/ncc-panel/secret.key
 SOURCE=$(dirname "$0")/../bin/ncc-panel
 
 say() { printf '%s\n' "$*"; }
@@ -17,7 +19,7 @@ uninstall() {
 	rm -f "$UNIT" "$BIN"
 	systemctl daemon-reload
 	systemctl reset-failed "$NAME" >/dev/null 2>&1 || true
-	say "Painel removido. Os dados continuam em $DATA e o usuário $NAME foi mantido."
+	say "Painel removido. Os dados continuam em $DATA, a chave em $SECRET_KEY, e o usuário $NAME foi mantido."
 }
 
 # choose_ports keeps the ports of an installed panel. A panel installed when it
@@ -52,6 +54,20 @@ migrate_address() {
 	sed -i "s#^NCC_PUBLIC_URL=http://.*#NCC_PUBLIC_URL=https://$host:$port#" "$ENV_FILE"
 }
 
+ensure_secret_key() {
+	mkdir -p "$(dirname "$SECRET_KEY")"
+	chmod 0755 "$(dirname "$SECRET_KEY")"
+	if [ ! -f "$SECRET_KEY" ]; then
+		tmp=$(mktemp "$SECRET_KEY.XXXXXX")
+		head -c 32 /dev/urandom > "$tmp"
+		chown "root:$NAME" "$tmp"
+		chmod 0640 "$tmp"
+		mv -f "$tmp" "$SECRET_KEY"
+	fi
+	chown "root:$NAME" "$SECRET_KEY"
+	chmod 0640 "$SECRET_KEY"
+}
+
 install_panel() {
 	[ -f "$SOURCE" ] || fail "binário não encontrado; execute antes: make build"
 	migrating=
@@ -66,6 +82,8 @@ install_panel() {
 		shell=$(command -v nologin || echo /bin/false)
 		useradd --system --user-group --no-create-home --home-dir /nonexistent --shell "$shell" "$NAME"
 	fi
+
+	ensure_secret_key
 
 	# Copy and rename, so a running panel can be upgraded.
 	mkdir -p "$(dirname "$BIN")"

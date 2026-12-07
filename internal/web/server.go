@@ -10,13 +10,17 @@ import (
 	"net/http"
 	"time"
 
+	"ncc/internal/secret"
 	"ncc/internal/store"
+	"ncc/internal/telegram"
 )
 
 type Options struct {
 	PublicURL string
-	Pin       string // of the key of the panel, for the commands
-	CAPEM     []byte // the authority certificate, for the browsers
+	Pin       string           // of the key of the panel, for the commands
+	CAPEM     []byte           // the authority certificate, for the browsers
+	Secrets   *secret.Box      // nil when the key file is missing
+	Telegram  *telegram.Client // nil means the real Telegram
 	Now       func() time.Time
 }
 
@@ -24,6 +28,7 @@ type server struct {
 	st      *store.Store
 	opts    Options
 	limiter *limiter
+	calls   callLimit // to Telegram
 	mux     *http.ServeMux
 }
 
@@ -32,12 +37,16 @@ func New(st *store.Store, opts Options) http.Handler {
 	if opts.Now == nil {
 		opts.Now = time.Now
 	}
+	if opts.Telegram == nil {
+		opts.Telegram = telegram.New()
+	}
 	s := &server{st: st, opts: opts, limiter: newLimiter(), mux: http.NewServeMux()}
 	s.mux.HandleFunc("POST /api/v1/metrics", s.ingest)
 	s.authRoutes()
 	s.serverRoutes()
 	s.installRoutes()
 	s.secureRoutes()
+	s.telegramRoutes()
 	s.staticRoutes()
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()

@@ -245,3 +245,16 @@ html:not(.tv) {
 	.usage .note { grid-column: 1 / -1; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Settings */
+.settings { max-width: 46rem; }
+.settings .panel { margin-top: 1rem; }
+.settings label { margin-top: .9rem; }
+.situation { font-weight: 600; }
+.notice:empty { display: none; }
+.inline { display: flex; gap: .5rem; }
+.inline input { flex: 1; min-width: 0; }
+.chat-list { display: flex; flex-direction: column; align-items: flex-start; gap: .4rem; margin-top: .6rem; }
+.help { margin-top: 1.2rem; color: var(--muted); }
+.help summary { cursor: pointer; color: var(--accent); }
+.help ol { padding-left: 1.3rem; }

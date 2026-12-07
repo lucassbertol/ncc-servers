@@ -4,6 +4,7 @@ import { detailView } from "./detail.js";
 import { listView } from "./list.js";
 import { loginView } from "./login.js";
 import { loadMode, saveMode } from "./mode.js";
+import { settingsView } from "./settings.js";
 import { wallView } from "./wall.js";
 
 const REFRESH = 10_000;
@@ -15,6 +16,7 @@ const session = document.getElementById("session"); // visible while signed in
 const tools = document.getElementById("tools");
 const fullscreen = document.getElementById("fullscreen");
 const modeButton = document.getElementById("mode");
+document.getElementById("settings").addEventListener("click", () => (location.hash = "#/configuracoes"));
 
 let storage; // blocked storage throws on mere access
 try {
@@ -62,7 +64,8 @@ function route() {
 	session.hidden = false;
 	const server = location.hash.match(/^#\/servidor\/(\d+)$/);
 	const home = () => (mode === "tv" ? wallView() : listView());
-	show(server ? detailView(Number(server[1])) : home());
+	if (location.hash === "#/configuracoes") show(settingsView());
+	else show(server ? detailView(Number(server[1])) : home());
 }
 
 function login() {

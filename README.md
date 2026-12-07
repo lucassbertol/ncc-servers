@@ -109,6 +109,19 @@ No modo TV há um cartão por servidor, com CPU, RAM, o disco mais cheio, o grá
 - Desligue a suspensão e o apagamento de tela nas configurações do computador: a página não consegue impedir isso.
 - Se as bordas forem cortadas, ajuste o tamanho da imagem na TV (modo "PC" ou "ajustar à tela").
 
+## Avisos pelo Telegram
+
+Primeira etapa: a configuração do bot. O envio de avisos virá numa próxima versão.
+
+1. No Telegram, converse com **@BotFather**, envie `/newbot` e copie o token.
+2. Mande uma mensagem ao seu bot, ou adicione-o ao grupo que vai receber os avisos.
+3. No painel, clique em **Configurações**, cole o token, use **Detectar chat**, escolha o chat e **Salvar**.
+4. Use **Enviar mensagem de teste** para conferir.
+
+A máquina do painel precisa acessar `api.telegram.org` na porta 443.
+
+O token e o chat ficam só na máquina do painel, gravados no banco **criptografados** com uma chave em `/etc/ncc-panel/secret.key`, criada pelo instalador. O token nunca volta para o navegador. Uma cópia do banco sozinha não revela o token; **guarde o backup da chave separado do backup do banco**. Quem tem root na máquina do painel ligada consegue ler o token.
+
 ## Remover um servidor
 
 Use **Remover** no painel (apaga o histórico). A mesma janela mostra o comando que desinstala o agente do servidor.
@@ -129,7 +142,7 @@ Os agentes só precisam ser atualizados quando mudarem: em cada servidor, rode o
 
 ## Backup
 
-Tudo fica em `/var/lib/ncc-panel`, inclusive as chaves do certificado: guarde a cópia com cuidado. Se essa pasta for perdida, será preciso importar um certificado novo nos navegadores e reinstalar os agentes. Pare o serviço antes de copiar:
+Tudo fica em `/var/lib/ncc-panel`, inclusive as chaves do certificado: guarde a cópia com cuidado. A chave da configuração do Telegram fica à parte, em `/etc/ncc-panel/secret.key`; sem ela, o Telegram precisa ser configurado de novo. Se essa pasta for perdida, será preciso importar um certificado novo nos navegadores e reinstalar os agentes. Pare o serviço antes de copiar:
 
 ```bash
 sudo systemctl stop ncc-panel

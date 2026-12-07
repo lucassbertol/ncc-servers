@@ -23,6 +23,7 @@ func serve(ctx context.Context, args []string) error {
 	listen := flags.String("listen", ":8443", "endereço e porta do HTTPS")
 	redirect := flags.String("redirect", ":8080", "porta em HTTP que só redireciona; \"off\" desliga")
 	data := flags.String("data", defaultData, "pasta de dados")
+	secretKey := flags.String("secret-key", "/etc/ncc-panel/secret.key", "arquivo de chave que protege a configuração do Telegram")
 	public := flags.String("public-url", os.Getenv("NCC_PUBLIC_URL"), "endereço do painel usado pelos servidores")
 	if err := flags.Parse(args); err != nil {
 		return err
@@ -65,7 +66,8 @@ func serve(ctx context.Context, args []string) error {
 		return err
 	}
 	defer listener.Close()
-	main := newServer(web.New(st, web.Options{PublicURL: *public, Pin: certificates.Pin(), CAPEM: certificates.CAPEM()}))
+	main := newServer(web.New(st, web.Options{PublicURL: *public, Pin: certificates.Pin(), CAPEM: certificates.CAPEM(),
+		Secrets: loadSecrets(*secretKey, log.Printf)}))
 	main.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: certificates.GetCertificate}
 	servers := []*http.Server{main}
 	done := make(chan error, 2)

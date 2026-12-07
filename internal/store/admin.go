@@ -41,6 +41,27 @@ func (s *Store) EndInsecureSessions() error {
 	return tx.Commit()
 }
 
+// Setting reads a value of the settings table.
+func (s *Store) Setting(key string) (string, bool, error) {
+	var v string
+	err := s.db.QueryRow(`SELECT value FROM settings WHERE key = ?`, key).Scan(&v)
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	return v, err == nil, err
+}
+
+func (s *Store) SetSetting(key, value string) error {
+	_, err := s.db.Exec(`INSERT INTO settings (key, value) VALUES (?, ?)
+		ON CONFLICT (key) DO UPDATE SET value = excluded.value`, key, value)
+	return err
+}
+
+func (s *Store) DeleteSetting(key string) error {
+	_, err := s.db.Exec(`DELETE FROM settings WHERE key = ?`, key)
+	return err
+}
+
 func (s *Store) passwordHash() ([]byte, error) {
 	var hash string
 	err := s.db.QueryRow(`SELECT value FROM settings WHERE key = 'password'`).Scan(&hash)
