@@ -19,6 +19,8 @@ var defaults = map[string]store.AlertRule{
 	"swap":     {Item: "swap", Enabled: false, Threshold: 50, AfterS: 300, RemindS: 600},
 	"disk":     {Enabled: true, Threshold: 85, AfterS: 0, RemindS: 600},
 	"services": {Item: "services", Enabled: true, AfterS: 0, RemindS: 600},
+	// The daily check keeps its time of day, in seconds after midnight, in AfterS.
+	"daily": {Item: "daily", Enabled: false, AfterS: 8 * 3600},
 }
 
 // Default is the rule of an item nobody configured.
@@ -32,14 +34,16 @@ func Default(item string) store.AlertRule {
 }
 
 // HasThreshold says whether the item is a percentage.
-func HasThreshold(item string) bool { return item != "offline" && item != "services" }
+func HasThreshold(item string) bool {
+	return item != "offline" && item != "services" && item != "daily"
+}
 
 // Label names the item for people.
 func Label(item string) string {
 	if mount, ok := strings.CutPrefix(item, diskPrefix); ok {
 		return "Disco " + mount
 	}
-	return map[string]string{"offline": "Fora do ar", "cpu": "CPU", "mem": "RAM", "swap": "Swap", "services": "Serviços com falha"}[item]
+	return map[string]string{"offline": "Fora do ar", "cpu": "CPU", "mem": "RAM", "swap": "Swap", "services": "Serviços com falha", "daily": "Verificação diária"}[item]
 }
 
 // ItemsFor lists the rules of a server: every item it has, with the stored
@@ -59,7 +63,7 @@ func ItemsFor(latest *proto.Sample, stored []store.AlertRule) []store.AlertRule 
 		}
 	}
 	slices.Sort(disks)
-	items := append(append([]string{"offline", "cpu", "mem", "swap"}, disks...), "services")
+	items := append(append([]string{"offline", "cpu", "mem", "swap"}, disks...), "services", "daily")
 	out := make([]store.AlertRule, len(items))
 	for i, item := range items {
 		if r, ok := saved[item]; ok {
@@ -78,6 +82,12 @@ func Validate(r store.AlertRule) error {
 	}
 	if HasThreshold(r.Item) && (r.Threshold < 1 || r.Threshold > 100) {
 		return errors.New(Label(r.Item) + ": o limite deve ficar entre 1% e 100%")
+	}
+	if r.Item == "daily" {
+		if r.AfterS < 0 || r.AfterS >= 86400 || r.AfterS%60 != 0 || r.RemindS != 0 {
+			return errors.New("verificação diária: horário inválido")
+		}
+		return nil
 	}
 	least := 0
 	if r.Item == "offline" {

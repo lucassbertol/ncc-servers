@@ -106,7 +106,11 @@ func (e *Engine) Tick(now time.Time) error {
 				}
 				continue
 			}
-			if rule.Item == "offline" && now.Sub(e.Started) < startGrace {
+			if (rule.Item == "offline" || rule.Item == "daily") && now.Sub(e.Started) < startGrace {
+				continue
+			}
+			if rule.Item == "daily" {
+				errs = append(errs, e.daily(v, rule, saved, now))
 				continue
 			}
 			var st State
@@ -132,6 +136,30 @@ func (e *Engine) Tick(now time.Time) error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+// daily sends the daily check once a day, at the chosen time or, if the
+// panel was off then, as soon as it is back that same day.
+func (e *Engine) daily(v store.Server, rule store.AlertRule, saved string, now time.Time) error {
+	local := now.In(e.Location)
+	day := local.Format(time.DateOnly)
+	midnight := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, e.Location)
+	if local.Before(midnight.Add(time.Duration(rule.AfterS) * time.Second)) {
+		return nil
+	}
+	var st struct {
+		LastDay string `json:"last_day"`
+	}
+	json.Unmarshal([]byte(saved), &st)
+	if st.LastDay == day {
+		return nil
+	}
+	data, _ := json.Marshal(map[string]string{"last_day": day})
+	if err := e.St.SaveAlertState(v.ID, rule.Item, string(data)); err != nil {
+		return err
+	}
+	e.Enqueue(DailyMessage(v, now, e.Location))
+	return nil
 }
 
 // Firing tells, for each item of a server, since when it is alerting.

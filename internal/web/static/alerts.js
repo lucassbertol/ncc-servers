@@ -22,6 +22,12 @@ function select(values, current, zero, label) {
 	return el;
 }
 
+// timeOfDay turns "08:30" into seconds after midnight.
+const timeOfDay = (text) => {
+	const [hours, mins] = text.split(":").map(Number);
+	return hours * 3600 + mins * 60;
+};
+
 const clock = (iso) => new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 
 export function alertsSection(id) {
@@ -40,8 +46,14 @@ export function alertsSection(id) {
 		enabled.checked = item.enabled;
 		const threshold = item.threshold == null ? null
 			: h("input", { type: "number", min: 1, max: 100, step: 1, value: item.threshold, "aria-label": `Limite de ${item.label}` });
-		const after = select(item.item === "offline" ? AFTER_OFFLINE : AFTER, item.after_s, "na hora", `Avisar após, ${item.label}`);
-		const remind = select(REMIND, item.remind_s, "nunca", `Lembrar a cada, ${item.label}`);
+		// The daily check has a time of day instead of a delay and reminders.
+		const daily = item.item === "daily";
+		const pad = (n) => String(n).padStart(2, "0");
+		const after = daily
+			? h("input", { type: "time", step: 60, required: true, "aria-label": "Horário da verificação diária",
+				value: `${pad(Math.floor(item.after_s / 3600))}:${pad(Math.floor(item.after_s % 3600 / 60))}` })
+			: select(item.item === "offline" ? AFTER_OFFLINE : AFTER, item.after_s, "na hora", `Avisar após, ${item.label}`);
+		const remind = daily ? null : select(REMIND, item.remind_s, "nunca", `Lembrar a cada, ${item.label}`);
 		const firing = h("span", { class: "firing" });
 		const test = h("button", {
 			type: "button", class: "quiet",
@@ -59,10 +71,10 @@ export function alertsSection(id) {
 			h("td", {}, enabled),
 			h("th", { scope: "row" }, item.label, firing),
 			h("td", { "data-label": "Limite" }, threshold ? h("span", { class: "limit" }, threshold, " %") : "—"),
-			h("td", { "data-label": "Avisar após" }, after),
-			h("td", { "data-label": "Lembrar a cada" }, remind),
+			h("td", { "data-label": daily ? "Horário (todo dia)" : "Avisar após" }, after, daily ? h("small", { class: "muted" }, " todo dia") : null),
+			h("td", { "data-label": "Lembrar a cada" }, remind ?? "—"),
 			h("td", {}, test));
-		return { item: item.item, element, enabled, threshold, after, remind, firing, test };
+		return { item: item.item, daily, element, enabled, threshold, after, remind, firing, test };
 	}
 
 	function paint(data) {
@@ -87,8 +99,8 @@ export function alertsSection(id) {
 				item: r.item,
 				enabled: r.enabled.checked,
 				threshold: r.threshold ? Number(r.threshold.value) : 0,
-				after_s: Number(r.after.value),
-				remind_s: Number(r.remind.value),
+				after_s: r.daily ? timeOfDay(r.after.value) : Number(r.after.value),
+				remind_s: r.remind ? Number(r.remind.value) : 0,
 			}));
 			paint(await api("PUT", `/api/servers/${id}/alerts`, { items }));
 			say("Avisos salvos.");

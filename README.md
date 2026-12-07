@@ -134,6 +134,8 @@ Exemplo: CPU com limite 90%, avisar após 5 min e lembrar a cada 10 min. Se a CP
 
 Padrões: fora do ar após 1 min sem dados; CPU e RAM em 90% por 5 min; discos em 85% na hora; serviços com falha na hora; lembrete a cada 10 min. Swap começa desligado. Enquanto um servidor está fora do ar, os outros avisos dele ficam suspensos.
 
+**Verificação diária** (desligada por padrão): todo dia, no horário escolhido, envia se o servidor está online, fora do ar desde quando, ou se nunca enviou dados. Se o painel estava parado no horário, envia quando voltar, no mesmo dia; nunca duas vezes no mesmo dia.
+
 Os avisos saem um de cada vez, com 3 segundos entre eles, para o Telegram não recusar mensagens. Depois de reiniciar, o painel não repete avisos já enviados e espera 2 minutos antes de avisar "fora do ar".
 
 ## Remover um servidor

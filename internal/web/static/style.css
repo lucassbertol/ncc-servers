@@ -279,3 +279,4 @@ html:not(.tv) {
 	.alerts td[data-label] { grid-column: 2 / -1; display: flex; justify-content: space-between; align-items: center; }
 	.alerts td[data-label]::before { content: attr(data-label); color: var(--muted); font-size: .85rem; }
 }
+.alerts input[type="time"] { width: 7.5rem; padding: .3rem .4rem; }

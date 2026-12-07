@@ -49,7 +49,7 @@ func TestAlertSettings(t *testing.T) {
 	for _, i := range got.Items {
 		items = append(items, i.Item)
 	}
-	if strings.Join(items, " ") != "offline cpu mem swap disk:/dados services" || got.Telegram.Configured {
+	if strings.Join(items, " ") != "offline cpu mem swap disk:/dados services daily" || got.Telegram.Configured {
 		t.Fatal(items, got.Telegram)
 	}
 	if got.Items[1].Label != "CPU" || *got.Items[1].Threshold != 90 || got.Items[1].AfterS != 300 || got.Items[1].RemindS != 600 ||
@@ -69,6 +69,14 @@ func TestAlertSettings(t *testing.T) {
 		`{"items":[]}`,
 	} {
 		p.expect(request{method: "PUT", path: path, cookie: c, body: body}, 400)
+	}
+	p.expect(request{method: "PUT", path: path, cookie: c,
+		body: `{"items":[{"item":"daily","enabled":true,"threshold":55,"after_s":30600,"remind_s":600}]}`}, 400) // reminders do not apply
+	p.expect(request{method: "PUT", path: path, cookie: c,
+		body: `{"items":[{"item":"daily","enabled":true,"threshold":55,"after_s":30600,"remind_s":0}]}`}, 200)
+	got = decode[alertsAnswer](t, p.expect(request{method: "GET", path: path, cookie: c}, 200).Body.Bytes())
+	if d := got.Items[6]; d.Item != "daily" || !d.Enabled || d.AfterS != 30600 || d.Threshold != nil {
+		t.Fatalf("%+v", d)
 	}
 	p.expect(request{method: "GET", path: "/api/servers/99/alerts", cookie: c}, 404)
 }

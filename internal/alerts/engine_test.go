@@ -138,7 +138,7 @@ func TestItemsFor(t *testing.T) {
 	for _, r := range ItemsFor(latest, stored) {
 		items = append(items, r.Item)
 	}
-	if strings.Join(items, " ") != "offline cpu mem swap disk:/ disk:/antigo disk:/dados services" {
+	if strings.Join(items, " ") != "offline cpu mem swap disk:/ disk:/antigo disk:/dados services daily" {
 		t.Fatal(items)
 	}
 	rules := ItemsFor(nil, stored)
@@ -205,5 +205,95 @@ func TestTestMessage(t *testing.T) {
 		if got := TestMessage(fog, rule, t0.Add(5*time.Second), time.UTC); got != want {
 			t.Errorf("got  %q\nwant %q", got, want)
 		}
+	}
+}
+
+func dailyRule(hour, minute int) store.AlertRule {
+	return store.AlertRule{Item: "daily", Enabled: true, AfterS: hour*3600 + minute*60}
+}
+
+func TestDailyCheck(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "panel.db")
+	h := newHarness(t, path, t0.Add(-time.Hour))
+	fog, _, _ := h.st.CreateServer("FOG", t0)
+	// Only the daily check, so that "offline" does not mix in.
+	h.st.SetAlertRules(fog.ID, []store.AlertRule{dailyRule(14, 30), {Item: "offline", Enabled: false, AfterS: 60}})
+	h.st.AddSample(fog.ID, at(29, 0), sample(10))
+	h.tick(at(29, 50))
+	if len(h.sent) != 0 {
+		t.Fatal("before the time:", h.sent)
+	}
+	h.st.AddSample(fog.ID, at(30, 0), sample(10))
+	h.tick(at(30, 4))
+	h.tick(at(30, 14))
+	if len(h.sent) != 1 || h.sent[0] != "✅ Verificação diária · FOG está online (último dado há 4 s)" {
+		t.Fatalf("sent %q", h.sent)
+	}
+	// Restarted the same day: nothing again.
+	again := newHarness(t, path, at(40, 0).Add(-time.Hour))
+	again.tick(at(40, 0))
+	if len(again.sent) != 0 {
+		t.Fatal("repeated the same day:", again.sent)
+	}
+	// Next day, offline: says so.
+	next := at(30, 0).Add(24 * time.Hour)
+	again.tick(next)
+	if len(again.sent) != 1 || again.sent[0] != "🔴 Verificação diária · FOG está fora do ar desde 07/12 14:30" {
+		t.Fatalf("sent %q", again.sent)
+	}
+}
+
+// The panel was off at the time: it sends when it comes back, that same day,
+// after the grace period.
+func TestDailyCheckLate(t *testing.T) {
+	start := at(0, 0).Add(3 * time.Hour) // 17:00
+	h := newHarness(t, filepath.Join(t.TempDir(), "panel.db"), start)
+	fog, _, _ := h.st.CreateServer("FOG", t0)
+	novo, _, _ := h.st.CreateServer("novo", t0)
+	h.st.SetAlertRules(fog.ID, []store.AlertRule{dailyRule(8, 0)})
+	h.st.SetAlertRules(novo.ID, []store.AlertRule{dailyRule(8, 0)})
+	h.st.AddSample(fog.ID, start.Add(10*time.Second), sample(10))
+	h.tick(start.Add(time.Minute))
+	if len(h.sent) != 0 {
+		t.Fatal("inside the grace period:", h.sent)
+	}
+	h.st.AddSample(fog.ID, start.Add(2*time.Minute), sample(10))
+	h.tick(start.Add(2 * time.Minute))
+	if len(h.sent) != 2 || h.sent[1] != "⚪ Verificação diária · novo ainda não enviou dados" {
+		t.Fatalf("sent %q", h.sent)
+	}
+}
+
+func TestDailyCheckOffByDefault(t *testing.T) {
+	h := newHarness(t, filepath.Join(t.TempDir(), "panel.db"), t0.Add(-time.Hour))
+	fog, _, _ := h.st.CreateServer("FOG", t0)
+	h.st.AddSample(fog.ID, at(0, 0), sample(10))
+	h.tick(at(23, 0).Add(9 * time.Hour))
+	for _, m := range h.sent {
+		if strings.Contains(m, "Verificação diária") {
+			t.Fatal("sent while off:", m)
+		}
+	}
+	if r := Default("daily"); r.Enabled || r.AfterS != 8*3600 {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestDailyValidateAndTest(t *testing.T) {
+	for _, r := range []store.AlertRule{{Item: "daily", AfterS: 0}, {Item: "daily", AfterS: 23*3600 + 59*60}} {
+		if err := Validate(r); err != nil {
+			t.Error(r, err)
+		}
+	}
+	for _, r := range []store.AlertRule{{Item: "daily", AfterS: 86400}, {Item: "daily", AfterS: 30}, {Item: "daily", AfterS: -60}, {Item: "daily", AfterS: 60, RemindS: 600}} {
+		if Validate(r) == nil {
+			t.Errorf("%+v accepted", r)
+		}
+	}
+	seen := t0
+	v := sample(10)
+	got := TestMessage(store.Server{Name: "FOG", LastSeen: &seen, Latest: &v}, dailyRule(8, 5), t0.Add(4*time.Second), time.UTC)
+	if got != "🧪 Teste · Verificação diária · FOG está online (último dado há 4 s) · todo dia às 08:05, aviso ligado" {
+		t.Fatal(got)
 	}
 }

@@ -82,11 +82,40 @@ func Format(server string, rule store.AlertRule, ev Event, now time.Time, loc *t
 	}
 }
 
+// DailyMessage says whether the server is online.
+func DailyMessage(v store.Server, now time.Time, loc *time.Location) string {
+	return dailyMark(v, now) + " Verificação diária · " + dailyText(v, now, loc)
+}
+
+func dailyMark(v store.Server, now time.Time) string {
+	switch {
+	case v.LastSeen == nil:
+		return "⚪"
+	case now.Sub(*v.LastSeen) >= offlineAfter:
+		return "🔴"
+	}
+	return "✅"
+}
+
+func dailyText(v store.Server, now time.Time, loc *time.Location) string {
+	switch {
+	case v.LastSeen == nil:
+		return v.Name + " ainda não enviou dados"
+	case now.Sub(*v.LastSeen) >= offlineAfter:
+		return v.Name + " está fora do ar desde " + clock(*v.LastSeen, now, loc)
+	}
+	return v.Name + " está online (último dado há " + duration(now.Sub(*v.LastSeen)) + ")"
+}
+
 // TestMessage shows the current value of an item.
 func TestMessage(v store.Server, rule store.AlertRule, now time.Time, loc *time.Location) string {
 	state := "aviso desligado"
 	if rule.Enabled {
 		state = "aviso ligado"
+	}
+	if rule.Item == "daily" {
+		return fmt.Sprintf("🧪 Teste · Verificação diária · %s · todo dia às %02d:%02d, %s",
+			dailyText(v, now, loc), rule.AfterS/3600, rule.AfterS%3600/60, state)
 	}
 	head := "🧪 Teste · " + v.Name + ": "
 	switch rule.Item {
