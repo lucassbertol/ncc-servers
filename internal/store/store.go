@@ -36,12 +36,19 @@ func Open(path string) (*Store, error) {
 		return nil, err
 	}
 	dsn := "file:" + (&url.URL{Path: path}).EscapedPath() +
-		"?_txlock=immediate&_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+		"?_txlock=immediate&_pragma=busy_timeout(15000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)" +
+		// With WAL, NORMAL waits for the disk only at checkpoints, not on every
+		// commit: slow disks stop holding everything up. A power loss may drop
+		// the last few seconds of samples, never the database.
+		"&_pragma=synchronous(NORMAL)"
 	db, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, err
 	}
-	db.SetMaxOpenConns(1) // one writer; plenty for this load
+	// Several connections, so that reading the screen never waits for a write:
+	// WAL lets readers go on while one writer works. SQLite itself keeps the
+	// writes one at a time.
+	db.SetMaxOpenConns(8)
 	if err := initialize(db); err != nil {
 		db.Close()
 		return nil, err

@@ -1,4 +1,5 @@
 import { api } from "./api.js";
+import { contact } from "./contact.js";
 import { closeDialogs } from "./dom.js";
 import { detailView } from "./detail.js";
 import { listView } from "./list.js";
@@ -47,6 +48,8 @@ function setBanner(show) {
 	document.body.classList.toggle("unreachable", show);
 }
 
+const reach = contact();
+
 let view = null; // { element, refresh(), destroy?(), tools? }
 let timer = null;
 let running = null; // the view being refreshed
@@ -83,10 +86,10 @@ async function tick() {
 	running = current;
 	try {
 		await current.refresh();
-		if (view === current) setBanner(false);
+		if (view === current) setBanner(reach.succeeded());
 	} catch (error) {
 		if (view === current && error.status !== 401) {
-			setBanner(true);
+			setBanner(reach.failed());
 			if (error.status !== 0 && error.status < 500) console.error(error);
 		}
 	} finally {
